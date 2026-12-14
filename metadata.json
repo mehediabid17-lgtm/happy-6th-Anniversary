@@ -1,0 +1,6 @@
+{
+  "name": "Era & Abid's 6th Anniversary",
+  "description": "A magical interactive 6th anniversary celebration website for Era and Abid (18/12/2026).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
