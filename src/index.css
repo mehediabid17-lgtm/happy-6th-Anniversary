@@ -30,3 +30,38 @@
   animation: pulseGlow 5s ease-in-out infinite;
 }
 
+@keyframes floatUpEmoji {
+  0% {
+    transform: translateY(4vh) scale(0.65) rotate(-12deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(-105vh) scale(1.2) rotate(14deg);
+    opacity: 0;
+  }
+}
+
+.animate-float-up-emoji {
+  animation: floatUpEmoji 5.5s ease-out forwards;
+}
+
+@keyframes fadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-fade-slide-up {
+  animation: fadeSlideUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
