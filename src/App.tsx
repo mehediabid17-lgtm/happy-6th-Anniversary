@@ -38,6 +38,7 @@ export default function App() {
 
   // Post-login celebratory animation overlay state (with candle blowing + 40-sec celebration)
   const [showAnniversaryPopup, setShowAnniversaryPopup] = useState<boolean>(false);
+  const [isBlowingCandle, setIsBlowingCandle] = useState<boolean>(false);
   const [popupCandleBlown, setPopupCandleBlown] = useState<boolean>(false);
   const [celebrationSecondsLeft, setCelebrationSecondsLeft] = useState<number>(40);
   const [celebrationEmojis, setCelebrationEmojis] = useState<{ id: number; emoji: string; left: number; size: number }[]>([]);
@@ -211,17 +212,22 @@ export default function App() {
   }, []);
 
   const handleBlowPopupCandle = () => {
-    if (popupCandleBlown) return;
-    const emojiPool = ['❤️', '💖', '🌹', '✨', '🥰', '🥂', '💐', '💍', '💞', '🎉', '💝'];
-    const initialBurst = Array.from({ length: 10 }).map((_, idx) => ({
-      id: Date.now() + idx,
-      emoji: emojiPool[Math.floor(Math.random() * emojiPool.length)],
-      left: Math.floor(Math.random() * 90) + 5,
-      size: Math.floor(Math.random() * 20) + 22,
-    }));
-    setCelebrationEmojis(initialBurst);
-    setCelebrationSecondsLeft(40);
-    setPopupCandleBlown(true);
+    if (popupCandleBlown || isBlowingCandle) return;
+    setIsBlowingCandle(true);
+
+    setTimeout(() => {
+      const emojiPool = ['❤️', '💖', '🌹', '✨', '🥰', '🥂', '💐', '💍', '💞', '🎉', '💝'];
+      const initialBurst = Array.from({ length: 10 }).map((_, idx) => ({
+        id: Date.now() + idx,
+        emoji: emojiPool[Math.floor(Math.random() * emojiPool.length)],
+        left: Math.floor(Math.random() * 90) + 5,
+        size: Math.floor(Math.random() * 20) + 22,
+      }));
+      setCelebrationEmojis(initialBurst);
+      setCelebrationSecondsLeft(40);
+      setIsBlowingCandle(false);
+      setPopupCandleBlown(true);
+    }, 1450);
   };
 
   const handleDownloadCertificate = async () => {
@@ -486,20 +492,120 @@ export default function App() {
             </div>
 
             {!popupCandleBlown ? (
-              <div className="py-3 sm:py-4 flex flex-col items-center justify-center space-y-4 relative z-10">
-                <div className="relative cursor-pointer group" onClick={handleBlowPopupCandle}>
-                  <div className="w-4 h-12 bg-gradient-to-t from-amber-400 to-yellow-200 rounded-full mx-auto transition-all duration-500 animate-bounce shadow-lg shadow-yellow-500/50" />
-                  <div className="w-6 h-14 bg-rose-200 rounded-md border border-rose-400 mx-auto shadow-md" />
-                  <div className="w-28 h-16 bg-gradient-to-tr from-rose-600 via-pink-600 to-rose-500 rounded-2xl mx-auto shadow-2xl border border-rose-400/40 flex items-center justify-center text-white font-playfair font-bold text-base">
-                    6 Years ❤️
+              <div className="py-3 sm:py-4 flex flex-col items-center justify-center space-y-5 relative z-10">
+                {/* Realistic Candle, Flame, Smoke & Cake */}
+                <div className="relative pt-12 flex flex-col items-center cursor-pointer group select-none" onClick={handleBlowPopupCandle}>
+                  {/* Wind Gust Launching Upward From Blow Button Toward Flame */}
+                  {isBlowingCandle && (
+                    <div className="absolute inset-x-0 -top-4 bottom-0 pointer-events-none z-30 flex items-center justify-center overflow-visible">
+                      <svg
+                        viewBox="0 0 120 150"
+                        className="w-32 h-40 animate-wind-gust drop-shadow-[0_0_10px_rgba(186,230,253,0.75)]"
+                      >
+                        <path
+                          d="M42 140 Q 28 98 48 62 T 44 10"
+                          fill="none"
+                          stroke="rgba(224,242,254,0.85)"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M60 145 Q 74 96 56 58 T 62 6"
+                          fill="none"
+                          stroke="rgba(255,255,255,0.9)"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M78 138 Q 92 98 72 64 T 76 14"
+                          fill="none"
+                          stroke="rgba(186,230,253,0.8)"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M34 74 Q 20 64 32 54"
+                          fill="none"
+                          stroke="rgba(224,242,254,0.75)"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M84 68 Q 98 58 84 48"
+                          fill="none"
+                          stroke="rgba(224,242,254,0.75)"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                  )}
+
+                  {/* Candle Body + Realistic Layered Fire */}
+                  <div className="relative flex flex-col items-center">
+                    {/* Ambient Warm Firelight Aura */}
+                    <div
+                      className={`absolute -top-8 left-1/2 w-24 h-24 rounded-full bg-amber-400/35 blur-2xl pointer-events-none transition-opacity duration-500 ${
+                        isBlowingCandle ? 'opacity-0' : 'animate-flame-glow'
+                      }`}
+                    />
+
+                    {/* Rising Smoke Wisps After Blow-Out */}
+                    {isBlowingCandle && (
+                      <>
+                        <div className="absolute -top-6 left-1/2 w-5 h-8 rounded-full bg-gradient-to-t from-slate-300/60 via-white/40 to-transparent blur-sm opacity-0 animate-smoke-rise pointer-events-none" />
+                        <div className="absolute -top-5 left-[54%] w-4 h-7 rounded-full bg-gradient-to-t from-slate-200/50 to-transparent blur-sm opacity-0 animate-smoke-rise pointer-events-none" style={{ animationDelay: '0.62s' }} />
+                      </>
+                    )}
+
+                    {/* Layered Realistic Teardrop Flame */}
+                    <div
+                      className={`absolute -top-11 left-1/2 pointer-events-none ${
+                        isBlowingCandle ? 'animate-flame-blow-out' : 'animate-flame-flicker'
+                      }`}
+                    >
+                      <div className="relative w-7 h-11">
+                        {/* Outer Amber/Orange Flame */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-orange-600 via-amber-400 to-yellow-200 rounded-[50%_50%_50%_50%/68%_68%_32%_32%] shadow-[0_0_22px_rgba(251,191,36,0.9)]" />
+                        {/* Middle Bright Golden Flame */}
+                        <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-4.5 h-8 bg-gradient-to-t from-amber-300 via-yellow-200 to-white rounded-[50%_50%_50%_50%/68%_68%_32%_32%]" />
+                        {/* Inner Hot White Core + Oxygen Blue Base */}
+                        <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-2.5 h-4 bg-gradient-to-t from-sky-400/80 via-white to-yellow-100 rounded-full blur-[0.4px]" />
+                      </div>
+                    </div>
+
+                    {/* Charred Wick */}
+                    <div className="w-[3px] h-3 rounded-t-full bg-gradient-to-t from-stone-900 via-stone-700 to-orange-300 relative z-10 -mb-0.5" />
+
+                    {/* Realistic Wax Candle With Melted Rim & Drips */}
+                    <div className="relative w-7 h-16 rounded-t-md rounded-b-sm bg-gradient-to-r from-[#d49fb2] via-[#fff5f8] to-[#bf7e96] border-x border-rose-200/40 shadow-inner">
+                      {/* Concave Wax Pool Top */}
+                      <div className="absolute -top-1 inset-x-0 h-2 rounded-full bg-gradient-to-b from-rose-100 to-rose-300 border border-rose-200/70" />
+                      {/* Melted Wax Drips */}
+                      <div className="absolute top-1 left-1 w-1.5 h-5 rounded-b-full bg-gradient-to-b from-white/95 to-rose-200/80 shadow-sm" />
+                      <div className="absolute top-1.5 right-1.5 w-1 h-3.5 rounded-b-full bg-gradient-to-b from-white/90 to-rose-200/70" />
+                    </div>
+                  </div>
+
+                  {/* Anniversary Cake With Cream Frosting Rim */}
+                  <div className="relative w-36 h-16 bg-gradient-to-tr from-rose-700 via-pink-600 to-rose-500 rounded-2xl shadow-2xl border border-rose-400/40 flex items-center justify-center overflow-hidden">
+                    <div className="absolute top-0 inset-x-0 h-3 bg-gradient-to-b from-rose-100 to-pink-200/90 rounded-b-xl shadow-sm" />
+                    <span className="relative z-10 text-white font-playfair font-bold text-base pt-1.5 drop-shadow">
+                      6 Years ❤️
+                    </span>
                   </div>
                 </div>
 
                 <button 
                   onClick={handleBlowPopupCandle}
-                  className="px-7 py-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold text-xs tracking-wider uppercase hover:brightness-110 active:scale-95 transition-all shadow-lg cursor-pointer animate-pulse"
+                  disabled={isBlowingCandle}
+                  className={`relative px-7 py-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold text-xs tracking-wider uppercase transition-all shadow-lg ${
+                    isBlowingCandle
+                      ? 'scale-95 brightness-110 shadow-sky-400/40 cursor-wait'
+                      : 'hover:brightness-110 active:scale-95 cursor-pointer animate-pulse'
+                  }`}
                 >
-                  Blow Candle 🕯️
+                  {isBlowingCandle ? "Blowing Wind... 💨" : "Blow Candle 🕯️"}
                 </button>
               </div>
             ) : (
