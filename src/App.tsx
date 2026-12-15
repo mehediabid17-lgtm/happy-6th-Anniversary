@@ -28,16 +28,47 @@ interface LoveEnvelope {
   opened: boolean;
 }
 
+interface YTPlayerInstance {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  unMute: () => void;
+  mute: () => void;
+  setVolume: (volume: number) => void;
+  seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
+  getCurrentTime?: () => number;
+  getPlayerState?: () => number;
+}
+
+declare global {
+  interface Window {
+    YT?: {
+      Player?: new (
+        elementId: string | HTMLElement,
+        options: {
+          events?: {
+            onReady?: (event: { target: YTPlayerInstance }) => void;
+            onStateChange?: (event: { data: number; target: YTPlayerInstance }) => void;
+          };
+        }
+      ) => YTPlayerInstance;
+    };
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
 export default function App() {
   const [entryCountdown, setEntryCountdown] = useState<number>(10);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [isPlayingMusic, setIsPlayingMusic] = useState<boolean>(false);
-  const [audioNeedsTap, setAudioNeedsTap] = useState<boolean>(false);
   const [showMiniPlayer, setShowMiniPlayer] = useState<boolean>(false);
   const musicIframeRef = useRef<HTMLIFrameElement>(null);
+  const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
+  const playerReadyRef = useRef<boolean>(false);
+  const hasStartedAt0101Ref = useRef<boolean>(false);
   const entryCountdownRef = useRef<number>(10);
   const musicActuallyPlayingRef = useRef<boolean>(false);
   const userPausedMusicRef = useRef<boolean>(false);
+  const audioCtxRef = useRef<AudioContext | null>(null);
   const [floatingHearts, setFloatingHearts] = useState<{ id: number; x: number; y: number; size: number }[]>([]);
 
   // Post-login celebratory animation overlay state (with candle blowing + 40-sec celebration)
@@ -135,17 +166,35 @@ export default function App() {
   const registerYouTubeListener = () => {
     if (musicIframeRef.current?.contentWindow) {
       musicIframeRef.current.contentWindow.postMessage(
-        JSON.stringify({ event: 'listening', id: 1 }),
+        JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }),
         '*'
       );
     }
   };
 
-  const startMusicFrom0101 = (seekToStart = true) => {
+  const startMusicFrom0101 = (forceSeek = false) => {
     userPausedMusicRef.current = false;
+    const player = ytPlayerRef.current;
+
+    if (player && playerReadyRef.current) {
+      try {
+        player.unMute();
+        player.setVolume(100);
+        const currentTime = typeof player.getCurrentTime === 'function' ? player.getCurrentTime() : 61;
+        if (forceSeek || (!hasStartedAt0101Ref.current && currentTime < 59)) {
+          player.seekTo(61, true);
+        }
+        player.playVideo();
+        setIsPlayingMusic(true);
+        return;
+      } catch {
+        // Fallback to postMessage below
+      }
+    }
+
     sendYouTubeCommand('unMute');
     sendYouTubeCommand('setVolume', [100]);
-    if (seekToStart) {
+    if (forceSeek) {
       sendYouTubeCommand('seekTo', [61, true]);
     }
     sendYouTubeCommand('playVideo');
@@ -153,22 +202,91 @@ export default function App() {
   };
 
   const toggleMusic = () => {
-    if (isPlayingMusic) {
+    const player = ytPlayerRef.current;
+    if (isPlayingMusic && musicActuallyPlayingRef.current) {
       userPausedMusicRef.current = true;
-      sendYouTubeCommand('pauseVideo');
+      if (player && playerReadyRef.current) {
+        try {
+          player.pauseVideo();
+        } catch {
+          sendYouTubeCommand('pauseVideo');
+        }
+      } else {
+        sendYouTubeCommand('pauseVideo');
+      }
       setIsPlayingMusic(false);
-      setAudioNeedsTap(false);
     } else {
       userPausedMusicRef.current = false;
-      sendYouTubeCommand('unMute');
-      sendYouTubeCommand('setVolume', [100]);
-      sendYouTubeCommand('playVideo');
+      if (player && playerReadyRef.current) {
+        try {
+          player.unMute();
+          player.setVolume(100);
+          player.playVideo();
+        } catch {
+          sendYouTubeCommand('unMute');
+          sendYouTubeCommand('setVolume', [100]);
+          sendYouTubeCommand('playVideo');
+        }
+      } else {
+        sendYouTubeCommand('unMute');
+        sendYouTubeCommand('setVolume', [100]);
+        sendYouTubeCommand('playVideo');
+      }
       setIsPlayingMusic(true);
-      setAudioNeedsTap(false);
     }
   };
 
-  // Listen to YouTube player state events so we know whether autoplay succeeded or needs a tap
+  // Initialize official YouTube IFrame API player bound to #yt-tumi-player
+  useEffect(() => {
+    const bindYTPlayer = () => {
+      if (!window.YT?.Player || ytPlayerRef.current || !musicIframeRef.current) return;
+      ytPlayerRef.current = new window.YT.Player('yt-tumi-player', {
+        events: {
+          onReady: (event) => {
+            ytPlayerRef.current = event.target;
+            playerReadyRef.current = true;
+            if (entryCountdownRef.current === 0 && !userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
+              startMusicFrom0101(false);
+            }
+          },
+          onStateChange: (event) => {
+            if (event.data === 1) {
+              musicActuallyPlayingRef.current = true;
+              setIsPlayingMusic(true);
+              const current = typeof event.target.getCurrentTime === 'function' ? event.target.getCurrentTime() : 61;
+              if (!hasStartedAt0101Ref.current && current < 59) {
+                event.target.seekTo(61, true);
+              }
+              hasStartedAt0101Ref.current = true;
+            } else if (event.data === 2 || event.data === 0) {
+              musicActuallyPlayingRef.current = false;
+              if (userPausedMusicRef.current) {
+                setIsPlayingMusic(false);
+              }
+            }
+          },
+        },
+      });
+    };
+
+    if (window.YT?.Player) {
+      bindYTPlayer();
+    } else {
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof prevReady === 'function') prevReady();
+        bindYTPlayer();
+      };
+      if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.async = true;
+        document.head.appendChild(tag);
+      }
+    }
+  }, []);
+
+  // Backup postMessage listener for YouTube player state events
   useEffect(() => {
     const handleYouTubeMessage = (event: MessageEvent) => {
       if (!event.origin.includes('youtube.com') && !event.origin.includes('youtube-nocookie.com')) {
@@ -180,8 +298,8 @@ export default function App() {
           const state = data.info.playerState;
           if (state === 1) {
             musicActuallyPlayingRef.current = true;
+            hasStartedAt0101Ref.current = true;
             setIsPlayingMusic(true);
-            setAudioNeedsTap(false);
           } else if (state === 2) {
             musicActuallyPlayingRef.current = false;
           }
@@ -195,24 +313,39 @@ export default function App() {
     return () => window.removeEventListener('message', handleYouTubeMessage);
   }, []);
 
-  // Unlock unmuted audio automatically on any tap/click/key interaction if browser blocked autoplay
+  // Unlock browser audio context on any interaction (even during countdown) and auto-start at 01:01 if needed
   useEffect(() => {
-    const handleFirstGesture = () => {
-      if (entryCountdownRef.current === 0 && !userPausedMusicRef.current && (!musicActuallyPlayingRef.current || audioNeedsTap)) {
-        startMusicFrom0101(!musicActuallyPlayingRef.current);
-        setAudioNeedsTap(false);
+    const handleGesture = () => {
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          if (!audioCtxRef.current) {
+            audioCtxRef.current = new AudioCtx();
+          }
+          if (audioCtxRef.current.state === 'suspended') {
+            audioCtxRef.current.resume().catch(() => {});
+          }
+        }
+      } catch {
+        // Ignore audio context errors
+      }
+
+      if (entryCountdownRef.current === 0 && !userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
+        startMusicFrom0101(!hasStartedAt0101Ref.current);
       }
     };
 
-    window.addEventListener('click', handleFirstGesture, { passive: true });
-    window.addEventListener('touchend', handleFirstGesture, { passive: true });
-    window.addEventListener('keydown', handleFirstGesture, { passive: true });
+    window.addEventListener('pointerdown', handleGesture, { capture: true, passive: true });
+    window.addEventListener('touchstart', handleGesture, { capture: true, passive: true });
+    window.addEventListener('click', handleGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', handleGesture, { capture: true, passive: true });
     return () => {
-      window.removeEventListener('click', handleFirstGesture);
-      window.removeEventListener('touchend', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
+      window.removeEventListener('pointerdown', handleGesture, { capture: true });
+      window.removeEventListener('touchstart', handleGesture, { capture: true });
+      window.removeEventListener('click', handleGesture, { capture: true });
+      window.removeEventListener('keydown', handleGesture, { capture: true });
     };
-  }, [audioNeedsTap]);
+  }, []);
 
   // 10-second entrance countdown when entering the website; starts music from 01:01 once finished
   useEffect(() => {
@@ -225,17 +358,22 @@ export default function App() {
           clearInterval(entryTimer);
           entryCountdownRef.current = 0;
           registerYouTubeListener();
-          startMusicFrom0101(true);
+          startMusicFrom0101(false);
+          setTimeout(() => {
+            if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
+              startMusicFrom0101(false);
+            }
+          }, 450);
           setTimeout(() => {
             if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
               startMusicFrom0101(true);
             }
-          }, 500);
+          }, 1200);
           setTimeout(() => {
-            if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
-              setAudioNeedsTap(true);
+            if (!musicActuallyPlayingRef.current) {
+              setIsPlayingMusic(false);
             }
-          }, 1300);
+          }, 2200);
           return 0;
         }
         entryCountdownRef.current = prev - 1;
@@ -249,9 +387,8 @@ export default function App() {
   const handleLoginSuccess = () => {
     setIsLoggedIn(true);
     setShowAnniversaryPopup(true);
-    setAudioNeedsTap(false);
-    if (!userPausedMusicRef.current) {
-      startMusicFrom0101(!musicActuallyPlayingRef.current);
+    if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
+      startMusicFrom0101(!hasStartedAt0101Ref.current);
     }
   };
 
@@ -1091,22 +1228,11 @@ export default function App() {
     <>
       {renderMainStage()}
 
-      {entryCountdown === 0 && audioNeedsTap && !isLoggedIn && (
-        <button
-          type="button"
-          onClick={() => {
-            startMusicFrom0101(!musicActuallyPlayingRef.current);
-            setAudioNeedsTap(false);
-          }}
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-rose-950/90 border border-rose-500/60 text-rose-100 text-xs font-semibold shadow-xl backdrop-blur-md flex items-center gap-2 cursor-pointer animate-pulse"
-        >
-          <Volume2 className="w-3.5 h-3.5 text-rose-400" />
-          <span>Tap anywhere to play song 🎵</span>
-        </button>
-      )}
-
       {/* Level Five - Tumi (Preloaded during countdown; starts right after 10s countdown from 01:01 / 61s, player auto-hidden) */}
-      <div className={showMiniPlayer ? 'fixed bottom-4 right-4 z-40' : 'fixed bottom-2 right-2 w-[288px] h-[162px] opacity-[0.001] pointer-events-none -z-50 overflow-hidden'}>
+      <div
+        aria-hidden={!showMiniPlayer}
+        className={showMiniPlayer ? 'fixed bottom-4 right-4 z-40' : 'fixed bottom-0 right-0 w-[288px] h-[162px] opacity-[0.02] pointer-events-none z-0 overflow-hidden'}
+      >
         <div className="bg-[#16060c]/95 border border-rose-800/70 rounded-2xl shadow-2xl backdrop-blur-md overflow-hidden w-[calc(100vw-2rem)] sm:w-72">
           <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-rose-900/50">
             <div className="flex items-center gap-2 min-w-0">
@@ -1124,16 +1250,17 @@ export default function App() {
             </button>
           </div>
           <iframe
+            id="yt-tumi-player"
             ref={musicIframeRef}
             width="288"
             height="162"
-            src={`https://www.youtube.com/embed/NQp3cbSkqbo?autoplay=0&start=61&enablejsapi=1&playsinline=1&loop=1&playlist=NQp3cbSkqbo${youtubeOrigin ? `&origin=${youtubeOrigin}` : ''}`}
+            src={`https://www.youtube.com/embed/NQp3cbSkqbo?autoplay=0&start=61&enablejsapi=1&playsinline=1&loop=1&playlist=NQp3cbSkqbo&rel=0${youtubeOrigin ? `&origin=${youtubeOrigin}` : ''}`}
             title="Tumi - Level Five"
             allow="autoplay; encrypted-media"
             onLoad={() => {
               registerYouTubeListener();
               if (entryCountdownRef.current === 0 && !userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
-                startMusicFrom0101(true);
+                startMusicFrom0101(false);
               }
             }}
             className="w-full aspect-video border-0"
