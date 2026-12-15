@@ -81,3 +81,49 @@
 .animate-fade-slide-up {
   animation: fadeSlideUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+@keyframes congratsOverlay {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-congrats-overlay {
+  animation: congratsOverlay 6.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes congratsText {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.84);
+    filter: blur(6px);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+  88% {
+    opacity: 1;
+    transform: translateY(0) scale(1.04);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px) scale(1.12);
+    filter: blur(8px);
+  }
+}
+
+.animate-congrats-text {
+  animation: congratsText 6.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

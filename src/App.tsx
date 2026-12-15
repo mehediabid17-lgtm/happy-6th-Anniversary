@@ -47,6 +47,7 @@ export default function App() {
   const [selectedQuizAnswer, setSelectedQuizAnswer] = useState<number | null>(null);
   const [quizScore, setQuizScore] = useState<number>(0);
   const [quizCompleted, setQuizCompleted] = useState<boolean>(false);
+  const [showCongratsPopup, setShowCongratsPopup] = useState<boolean>(false);
   const [certificateUnlocked, setCertificateUnlocked] = useState<boolean>(false);
 
   // Secret Love Envelopes state
@@ -238,6 +239,19 @@ export default function App() {
     }
   };
 
+  // 5-second stay (+ smooth enter & exit animations) pure-black Congratulations screen after full-marks quiz
+  useEffect(() => {
+    if (!showCongratsPopup) return;
+
+    const congratsTimer = setTimeout(() => {
+      setShowCongratsPopup(false);
+      setCertificateUnlocked(true);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    }, 6200);
+
+    return () => clearTimeout(congratsTimer);
+  }, [showCongratsPopup]);
+
   const nextQuizQuestion = () => {
     setSelectedQuizAnswer(null);
     if (currentQuizIndex + 1 < quizQuestions.length) {
@@ -245,7 +259,7 @@ export default function App() {
     } else {
       setQuizCompleted(true);
       if (quizScore === quizQuestions.length) {
-        setCertificateUnlocked(true);
+        setShowCongratsPopup(true);
       }
     }
   };
@@ -414,7 +428,7 @@ export default function App() {
   }
 
   return (
-    <div className={`${showAnniversaryPopup ? 'h-dvh overflow-hidden' : 'min-h-dvh overflow-x-clip'} w-full bg-[#0d0407] text-[#fce7f3] selection:bg-rose-500 selection:text-white relative flex flex-col font-sans`}>
+    <div className={`${showAnniversaryPopup || showCongratsPopup ? 'h-dvh overflow-hidden' : 'min-h-dvh overflow-x-clip'} w-full bg-[#0d0407] text-[#fce7f3] selection:bg-rose-500 selection:text-white relative flex flex-col font-sans`}>
       
       {/* Continuous Emoji Throwing Background Animation (Behind main content & header) */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none z-10">
@@ -524,6 +538,31 @@ export default function App() {
         </div>
       )}
 
+      {/* POST-QUIZ PURE BLACK CONGRATULATION SCREEN (ENTER + 5s STAY + EXIT ANIMATION, AUTO-ENTERS) */}
+      {showCongratsPopup && (
+        <div className="fixed inset-0 z-50 bg-black flex items-center justify-center p-4 sm:p-6 overflow-hidden animate-congrats-overlay">
+          <div className="absolute inset-0 overflow-hidden pointer-events-none z-10">
+            {celebrationEmojis.map(item => (
+              <div
+                key={item.id}
+                className="absolute bottom-0 pointer-events-none select-none animate-float-up-emoji"
+                style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
+              >
+                {item.emoji}
+              </div>
+            ))}
+          </div>
+
+          <div className="relative z-20 flex flex-col items-center text-center gap-3 px-2 animate-congrats-text">
+            <div className="w-20 sm:w-28 h-[2px] bg-gradient-to-r from-transparent via-rose-400 to-transparent opacity-80" />
+            <h2 className="text-4xl sm:text-6xl md:text-7xl font-playfair font-extrabold italic tracking-wide bg-gradient-to-r from-rose-200 via-white to-pink-300 bg-clip-text text-transparent drop-shadow-[0_0_28px_rgba(244,63,94,0.75)] leading-tight py-1">
+              Congratulations
+            </h2>
+            <div className="w-20 sm:w-28 h-[2px] bg-gradient-to-r from-transparent via-rose-400 to-transparent opacity-80" />
+          </div>
+        </div>
+      )}
+
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[min(100vw,900px)] h-[450px] bg-gradient-to-b from-rose-600/20 via-pink-600/10 to-transparent rounded-full blur-3xl pointer-events-none animate-pulse-glow" />
 
       {/* Top Header Navigation */}
@@ -576,10 +615,10 @@ export default function App() {
       </div>
 
       {/* MAIN FLOW */}
-      <main className={`flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 relative z-30 ${!showAnniversaryPopup && !certificateUnlocked ? 'py-4 sm:py-8 flex flex-col justify-center' : 'py-6 sm:py-10 space-y-12 sm:space-y-16'}`}>
+      <main className={`flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 relative z-30 ${!showAnniversaryPopup && !showCongratsPopup && !certificateUnlocked ? 'py-4 sm:py-8 flex flex-col justify-center' : 'py-6 sm:py-10 space-y-12 sm:space-y-16'}`}>
         
         {/* STAGE 1: CLAIM YOUR LOVE CERTIFICATE (DIRECTLY AFTER AUTO WISH WITH ZOOM-IN EFFECT) */}
-        {!showAnniversaryPopup && !certificateUnlocked && (
+        {!showAnniversaryPopup && !showCongratsPopup && !certificateUnlocked && (
           <section className="max-w-2xl w-full mx-auto space-y-4 sm:space-y-6 animate-in zoom-in-95 fade-in duration-700">
             <div className="text-center space-y-2 sm:space-y-2.5 px-2">
               <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1 rounded-full bg-rose-900/50 border border-rose-700/50 text-rose-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
