@@ -32,8 +32,12 @@ export default function App() {
   const [entryCountdown, setEntryCountdown] = useState<number>(10);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [isPlayingMusic, setIsPlayingMusic] = useState<boolean>(false);
+  const [audioNeedsTap, setAudioNeedsTap] = useState<boolean>(false);
   const [showMiniPlayer, setShowMiniPlayer] = useState<boolean>(false);
   const musicIframeRef = useRef<HTMLIFrameElement>(null);
+  const entryCountdownRef = useRef<number>(10);
+  const musicActuallyPlayingRef = useRef<boolean>(false);
+  const userPausedMusicRef = useRef<boolean>(false);
   const [floatingHearts, setFloatingHearts] = useState<{ id: number; x: number; y: number; size: number }[]>([]);
 
   // Post-login celebratory animation overlay state (with candle blowing + 40-sec celebration)
@@ -116,43 +120,125 @@ export default function App() {
     setFloatingHearts(prev => [...prev.slice(-30), ...newHearts]);
   };
 
-  const sendYouTubeCommand = (func: 'playVideo' | 'pauseVideo') => {
+  const sendYouTubeCommand = (
+    func: 'playVideo' | 'pauseVideo' | 'unMute' | 'mute' | 'setVolume' | 'seekTo',
+    args: unknown[] = []
+  ) => {
     if (musicIframeRef.current?.contentWindow) {
       musicIframeRef.current.contentWindow.postMessage(
-        JSON.stringify({ event: 'command', func, args: '' }),
+        JSON.stringify({ event: 'command', func, args }),
         '*'
       );
     }
   };
 
-  const startMusic = () => {
+  const registerYouTubeListener = () => {
+    if (musicIframeRef.current?.contentWindow) {
+      musicIframeRef.current.contentWindow.postMessage(
+        JSON.stringify({ event: 'listening', id: 1 }),
+        '*'
+      );
+    }
+  };
+
+  const startMusicFrom0101 = (seekToStart = true) => {
+    userPausedMusicRef.current = false;
+    sendYouTubeCommand('unMute');
+    sendYouTubeCommand('setVolume', [100]);
+    if (seekToStart) {
+      sendYouTubeCommand('seekTo', [61, true]);
+    }
+    sendYouTubeCommand('playVideo');
     setIsPlayingMusic(true);
-    setTimeout(() => sendYouTubeCommand('playVideo'), 300);
   };
 
   const toggleMusic = () => {
     if (isPlayingMusic) {
+      userPausedMusicRef.current = true;
       sendYouTubeCommand('pauseVideo');
       setIsPlayingMusic(false);
+      setAudioNeedsTap(false);
     } else {
+      userPausedMusicRef.current = false;
+      sendYouTubeCommand('unMute');
+      sendYouTubeCommand('setVolume', [100]);
       sendYouTubeCommand('playVideo');
       setIsPlayingMusic(true);
+      setAudioNeedsTap(false);
     }
   };
 
-  // 10-second entrance countdown when entering the website; starts music once finished
+  // Listen to YouTube player state events so we know whether autoplay succeeded or needs a tap
   useEffect(() => {
+    const handleYouTubeMessage = (event: MessageEvent) => {
+      if (!event.origin.includes('youtube.com') && !event.origin.includes('youtube-nocookie.com')) {
+        return;
+      }
+      try {
+        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        if (data && typeof data === 'object' && data.info && typeof data.info.playerState === 'number') {
+          const state = data.info.playerState;
+          if (state === 1) {
+            musicActuallyPlayingRef.current = true;
+            setIsPlayingMusic(true);
+            setAudioNeedsTap(false);
+          } else if (state === 2) {
+            musicActuallyPlayingRef.current = false;
+          }
+        }
+      } catch {
+        // Ignore non-JSON messages
+      }
+    };
+
+    window.addEventListener('message', handleYouTubeMessage);
+    return () => window.removeEventListener('message', handleYouTubeMessage);
+  }, []);
+
+  // Unlock unmuted audio automatically on any tap/click/key interaction if browser blocked autoplay
+  useEffect(() => {
+    const handleFirstGesture = () => {
+      if (entryCountdownRef.current === 0 && !userPausedMusicRef.current && (!musicActuallyPlayingRef.current || audioNeedsTap)) {
+        startMusicFrom0101(!musicActuallyPlayingRef.current);
+        setAudioNeedsTap(false);
+      }
+    };
+
+    window.addEventListener('click', handleFirstGesture, { passive: true });
+    window.addEventListener('touchend', handleFirstGesture, { passive: true });
+    window.addEventListener('keydown', handleFirstGesture, { passive: true });
+    return () => {
+      window.removeEventListener('click', handleFirstGesture);
+      window.removeEventListener('touchend', handleFirstGesture);
+      window.removeEventListener('keydown', handleFirstGesture);
+    };
+  }, [audioNeedsTap]);
+
+  // 10-second entrance countdown when entering the website; starts music from 01:01 once finished
+  useEffect(() => {
+    entryCountdownRef.current = entryCountdown;
     if (entryCountdown <= 0) return;
 
     const entryTimer = setInterval(() => {
       setEntryCountdown(prev => {
         if (prev <= 1) {
           clearInterval(entryTimer);
-          setIsPlayingMusic(true);
-          setTimeout(() => sendYouTubeCommand('playVideo'), 450);
-          setTimeout(() => sendYouTubeCommand('playVideo'), 1100);
+          entryCountdownRef.current = 0;
+          registerYouTubeListener();
+          startMusicFrom0101(true);
+          setTimeout(() => {
+            if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
+              startMusicFrom0101(true);
+            }
+          }, 500);
+          setTimeout(() => {
+            if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
+              setAudioNeedsTap(true);
+            }
+          }, 1300);
           return 0;
         }
+        entryCountdownRef.current = prev - 1;
         return prev - 1;
       });
     }, 1000);
@@ -163,7 +249,10 @@ export default function App() {
   const handleLoginSuccess = () => {
     setIsLoggedIn(true);
     setShowAnniversaryPopup(true);
-    startMusic();
+    setAudioNeedsTap(false);
+    if (!userPausedMusicRef.current) {
+      startMusicFrom0101(!musicActuallyPlayingRef.current);
+    }
   };
 
   // 40-second celebration countdown after blowing the candle
@@ -996,41 +1085,61 @@ export default function App() {
     );
   };
 
+  const youtubeOrigin = typeof window !== 'undefined' ? encodeURIComponent(window.location.origin) : '';
+
   return (
     <>
       {renderMainStage()}
 
-      {/* Level Five - Tumi (Starts right after 10s countdown from 01:01 / 61s, player auto-hidden) */}
-      {entryCountdown === 0 && (
-        <div className={showMiniPlayer ? 'fixed bottom-4 right-4 z-40' : 'fixed top-0 left-0 w-0 h-0 opacity-0 pointer-events-none overflow-hidden'}>
-          <div className="bg-[#16060c]/95 border border-rose-800/70 rounded-2xl shadow-2xl backdrop-blur-md overflow-hidden w-[calc(100vw-2rem)] sm:w-72">
-            <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-rose-900/50">
-              <div className="flex items-center gap-2 min-w-0">
-                <Music className={`w-3.5 h-3.5 text-rose-400 shrink-0 ${isPlayingMusic ? 'animate-spin' : ''}`} />
-                <div className="truncate">
-                  <p className="text-xs font-bold text-white truncate">Tumi — Level Five</p>
-                  <p className="text-[11px] text-rose-300/80 truncate italic">স্বপ্নে আমার তোমার ছবি...</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowMiniPlayer(false)}
-                className="text-[11px] font-semibold text-rose-300 hover:text-white px-2 py-1 rounded-lg bg-rose-950/70 shrink-0 cursor-pointer"
-              >
-                Hide
-              </button>
-            </div>
-            <iframe
-              ref={musicIframeRef}
-              width="288"
-              height="162"
-              src="https://www.youtube.com/embed/NQp3cbSkqbo?autoplay=1&start=61&enablejsapi=1&loop=1&playlist=NQp3cbSkqbo"
-              title="Tumi - Level Five"
-              allow="autoplay; encrypted-media"
-              className="w-full aspect-video border-0"
-            />
-          </div>
-        </div>
+      {entryCountdown === 0 && audioNeedsTap && !isLoggedIn && (
+        <button
+          type="button"
+          onClick={() => {
+            startMusicFrom0101(!musicActuallyPlayingRef.current);
+            setAudioNeedsTap(false);
+          }}
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-rose-950/90 border border-rose-500/60 text-rose-100 text-xs font-semibold shadow-xl backdrop-blur-md flex items-center gap-2 cursor-pointer animate-pulse"
+        >
+          <Volume2 className="w-3.5 h-3.5 text-rose-400" />
+          <span>Tap anywhere to play song 🎵</span>
+        </button>
       )}
+
+      {/* Level Five - Tumi (Preloaded during countdown; starts right after 10s countdown from 01:01 / 61s, player auto-hidden) */}
+      <div className={showMiniPlayer ? 'fixed bottom-4 right-4 z-40' : 'fixed bottom-2 right-2 w-[288px] h-[162px] opacity-[0.001] pointer-events-none -z-50 overflow-hidden'}>
+        <div className="bg-[#16060c]/95 border border-rose-800/70 rounded-2xl shadow-2xl backdrop-blur-md overflow-hidden w-[calc(100vw-2rem)] sm:w-72">
+          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-rose-900/50">
+            <div className="flex items-center gap-2 min-w-0">
+              <Music className={`w-3.5 h-3.5 text-rose-400 shrink-0 ${isPlayingMusic ? 'animate-spin' : ''}`} />
+              <div className="truncate">
+                <p className="text-xs font-bold text-white truncate">Tumi — Level Five</p>
+                <p className="text-[11px] text-rose-300/80 truncate italic">স্বপ্নে আমার তোমার ছবি...</p>
+              </div>
+            </div>
+            <button
+              onClick={() => setShowMiniPlayer(false)}
+              className="text-[11px] font-semibold text-rose-300 hover:text-white px-2 py-1 rounded-lg bg-rose-950/70 shrink-0 cursor-pointer"
+            >
+              Hide
+            </button>
+          </div>
+          <iframe
+            ref={musicIframeRef}
+            width="288"
+            height="162"
+            src={`https://www.youtube.com/embed/NQp3cbSkqbo?autoplay=0&start=61&enablejsapi=1&playsinline=1&loop=1&playlist=NQp3cbSkqbo${youtubeOrigin ? `&origin=${youtubeOrigin}` : ''}`}
+            title="Tumi - Level Five"
+            allow="autoplay; encrypted-media"
+            onLoad={() => {
+              registerYouTubeListener();
+              if (entryCountdownRef.current === 0 && !userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
+                startMusicFrom0101(true);
+              }
+            }}
+            className="w-full aspect-video border-0"
+          />
+        </div>
+      </div>
     </>
   );
 }
