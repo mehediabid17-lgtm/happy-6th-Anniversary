@@ -99,13 +99,15 @@ export default function App() {
   ];
 
   const triggerHeartBurst = (e?: React.MouseEvent) => {
-    const x = e ? e.clientX : window.innerWidth / 2 + (Math.random() * 200 - 100);
-    const y = e ? e.clientY : window.innerHeight / 2 + (Math.random() * 200 - 100);
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 800;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 600;
+    const baseX = e ? e.clientX : vw / 2 + (Math.random() * 160 - 80);
+    const baseY = e ? e.clientY : vh / 2 + (Math.random() * 160 - 80);
 
     const newHearts = Array.from({ length: 8 }).map((_, i) => ({
       id: Date.now() + i,
-      x: x + (Math.random() * 120 - 60),
-      y: y + (Math.random() * 80 - 40),
+      x: Math.min(Math.max(baseX + (Math.random() * 120 - 60), 20), Math.max(20, vw - 48)),
+      y: Math.min(Math.max(baseY + (Math.random() * 80 - 40), 20), Math.max(20, vh - 48)),
       size: Math.floor(Math.random() * 24) + 18,
     }));
 
@@ -257,21 +259,23 @@ export default function App() {
     const entryProgressPct = ((10 - entryCountdown) / 10) * 100;
 
     return (
-      <div className="min-h-screen bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden font-sans">
+      <div className="h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden font-sans">
         {/* Continuous Emoji Throwing Background Animation */}
-        {celebrationEmojis.map(item => (
-          <div
-            key={item.id}
-            className="fixed bottom-0 pointer-events-none select-none animate-float-up-emoji z-[5]"
-            style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
-          >
-            {item.emoji}
-          </div>
-        ))}
+        <div className="fixed inset-0 overflow-hidden pointer-events-none z-[5]">
+          {celebrationEmojis.map(item => (
+            <div
+              key={item.id}
+              className="absolute bottom-0 pointer-events-none select-none animate-float-up-emoji"
+              style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
+            >
+              {item.emoji}
+            </div>
+          ))}
+        </div>
 
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(95vw,750px)] h-[min(95vw,750px)] bg-gradient-to-tr from-rose-600/30 via-pink-600/20 to-transparent rounded-full blur-3xl pointer-events-none animate-pulse-glow" />
 
-        <div className="relative z-10 max-w-md w-full mx-auto bg-gradient-to-tr from-rose-950/90 via-[#1a070f]/95 to-rose-950/90 border-2 border-rose-500/50 rounded-3xl p-6 sm:p-10 text-center shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] backdrop-blur-md space-y-6 animate-in fade-in zoom-in-95 duration-500">
+        <div className="relative z-10 max-w-md w-full mx-auto bg-gradient-to-tr from-rose-950/90 via-[#1a070f]/95 to-rose-950/90 border-2 border-rose-500/50 rounded-3xl p-6 sm:p-9 text-center shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] backdrop-blur-md space-y-5 sm:space-y-6 animate-in fade-in zoom-in-95 duration-500">
           <div className="space-y-2">
             <span className="inline-block px-3.5 sm:px-4 py-1 rounded-full bg-rose-900/40 border border-rose-700/40 text-rose-300 text-[11px] sm:text-xs font-semibold uppercase tracking-wider">
               18 / 12 / 2026 · 6th Anniversary
@@ -315,22 +319,24 @@ export default function App() {
 
   if (!isLoggedIn) {
     return (
-      <div className="min-h-screen bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden font-sans">
+      <div className="h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden font-sans">
         {/* Continuous Emoji Throwing Background Animation */}
-        {celebrationEmojis.map(item => (
-          <div
-            key={item.id}
-            className="fixed bottom-0 pointer-events-none select-none animate-float-up-emoji z-[5]"
-            style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
-          >
-            {item.emoji}
-          </div>
-        ))}
+        <div className="fixed inset-0 overflow-hidden pointer-events-none z-[5]">
+          {celebrationEmojis.map(item => (
+            <div
+              key={item.id}
+              className="absolute bottom-0 pointer-events-none select-none animate-float-up-emoji"
+              style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
+            >
+              {item.emoji}
+            </div>
+          ))}
+        </div>
 
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(95vw,750px)] h-[min(95vw,750px)] bg-gradient-to-tr from-rose-600/30 via-pink-600/20 to-transparent rounded-full blur-3xl pointer-events-none animate-pulse-glow" />
 
-        <div className="relative z-10 max-w-lg w-full mx-auto space-y-5 sm:space-y-6 animate-in fade-in zoom-in-95 duration-500">
-          <div className="text-center space-y-2 px-2">
+        <div className="relative z-10 max-w-lg w-full mx-auto space-y-4 sm:space-y-6 animate-in fade-in zoom-in-95 duration-500">
+          <div className="text-center space-y-1.5 sm:space-y-2 px-2">
             <span className="inline-block px-3.5 sm:px-4 py-1 rounded-full bg-rose-900/40 border border-rose-700/40 text-rose-300 text-[11px] sm:text-xs font-semibold uppercase tracking-wider">
               18 / 12 / 2026 · 6th Anniversary
             </span>
@@ -340,7 +346,7 @@ export default function App() {
           </div>
 
           {/* Sealed Love Envelope */}
-          <div className="relative w-full min-h-[330px] sm:min-h-[370px] rounded-3xl bg-gradient-to-br from-[#2a0915] via-[#1c060e] to-[#2e0b18] border-2 border-rose-500/50 shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] overflow-hidden grid grid-rows-[auto_1fr_auto] items-center justify-items-center gap-4 p-5 sm:p-8">
+          <div className="relative w-full min-h-[280px] sm:min-h-[350px] max-h-[65dvh] rounded-3xl bg-gradient-to-br from-[#2a0915] via-[#1c060e] to-[#2e0b18] border-2 border-rose-500/50 shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] overflow-hidden grid grid-rows-[auto_1fr_auto] items-center justify-items-center gap-3 sm:gap-4 p-5 sm:p-8">
             {/* Envelope Flap & Fold Geometry */}
             <svg
               viewBox="0 0 400 300"
@@ -408,34 +414,38 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0d0407] text-[#fce7f3] selection:bg-rose-500 selection:text-white relative overflow-x-hidden font-sans">
+    <div className={`${showAnniversaryPopup ? 'h-dvh overflow-hidden' : 'min-h-dvh overflow-x-clip'} w-full bg-[#0d0407] text-[#fce7f3] selection:bg-rose-500 selection:text-white relative flex flex-col font-sans`}>
       
       {/* Continuous Emoji Throwing Background Animation (Behind main content & header) */}
-      {celebrationEmojis.map(item => (
-        <div
-          key={item.id}
-          className="fixed bottom-0 pointer-events-none select-none animate-float-up-emoji z-10"
-          style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
-        >
-          {item.emoji}
-        </div>
-      ))}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none z-10">
+        {celebrationEmojis.map(item => (
+          <div
+            key={item.id}
+            className="absolute bottom-0 pointer-events-none select-none animate-float-up-emoji"
+            style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
+          >
+            {item.emoji}
+          </div>
+        ))}
+      </div>
 
       {/* POST-LOGIN ANNIVERSARY WISH POPUP WITH MAKE A WISH, BLOW CANDLE & 40-SECOND CELEBRATION SHOW */}
       {showAnniversaryPopup && (
-        <div className="fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-hidden animate-in fade-in zoom-in duration-500">
+        <div className="fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-hidden animate-in fade-in zoom-in duration-500">
           {/* Background Emoji Throwing Animation over dark backdrop, behind the modal card */}
-          {celebrationEmojis.map(item => (
-            <div
-              key={item.id}
-              className="fixed bottom-0 pointer-events-none select-none animate-float-up-emoji z-10"
-              style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
-            >
-              {item.emoji}
-            </div>
-          ))}
+          <div className="absolute inset-0 overflow-hidden pointer-events-none z-10">
+            {celebrationEmojis.map(item => (
+              <div
+                key={item.id}
+                className="absolute bottom-0 pointer-events-none select-none animate-float-up-emoji"
+                style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
+              >
+                {item.emoji}
+              </div>
+            ))}
+          </div>
 
-          <div className="bg-gradient-to-tr from-rose-950 via-[#220a13] to-rose-950 border-2 border-rose-500/60 rounded-3xl p-6 sm:p-8 md:p-12 text-center shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto space-y-5 sm:space-y-6 relative z-20 animate-in zoom-in-95 duration-500">
+          <div className="bg-gradient-to-tr from-rose-950 via-[#220a13] to-rose-950 border-2 border-rose-500/60 rounded-3xl p-5 sm:p-8 md:p-10 text-center shadow-2xl max-w-lg w-full max-h-[94dvh] overflow-y-auto space-y-4 sm:space-y-5 relative z-20 animate-in zoom-in-95 duration-500">
             <div className="absolute -top-20 -right-20 w-60 h-60 bg-rose-500/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
             <div className="absolute -bottom-20 -left-20 w-60 h-60 bg-pink-500/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
 
@@ -553,41 +563,43 @@ export default function App() {
         </div>
       </header>
 
-      {floatingHearts.map(heart => (
-        <div
-          key={heart.id}
-          className="absolute pointer-events-none text-rose-500 animate-float z-50 select-none"
-          style={{ left: heart.x, top: heart.y, fontSize: `${heart.size}px` }}
-        >
-          ❤️
-        </div>
-      ))}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none z-50">
+        {floatingHearts.map(heart => (
+          <div
+            key={heart.id}
+            className="absolute pointer-events-none text-rose-500 animate-float select-none"
+            style={{ left: heart.x, top: heart.y, fontSize: `${heart.size}px` }}
+          >
+            ❤️
+          </div>
+        ))}
+      </div>
 
       {/* MAIN FLOW */}
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-12 sm:space-y-16 relative z-30">
+      <main className={`flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 relative z-30 ${!showAnniversaryPopup && !certificateUnlocked ? 'py-4 sm:py-8 flex flex-col justify-center' : 'py-6 sm:py-10 space-y-12 sm:space-y-16'}`}>
         
         {/* STAGE 1: CLAIM YOUR LOVE CERTIFICATE (DIRECTLY AFTER AUTO WISH WITH ZOOM-IN EFFECT) */}
         {!showAnniversaryPopup && !certificateUnlocked && (
-          <section className="max-w-2xl mx-auto space-y-6 sm:space-y-8 animate-in zoom-in-95 fade-in duration-700">
-            <div className="text-center space-y-3 px-2">
-              <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-rose-900/50 border border-rose-700/50 text-rose-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
+          <section className="max-w-2xl w-full mx-auto space-y-4 sm:space-y-6 animate-in zoom-in-95 fade-in duration-700">
+            <div className="text-center space-y-2 sm:space-y-2.5 px-2">
+              <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1 rounded-full bg-rose-900/50 border border-rose-700/50 text-rose-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
                 <Sparkles className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                 <span>6th Anniversary · 18/12/2026</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl md:text-5xl font-playfair font-extrabold text-white tracking-tight leading-tight">
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-playfair font-extrabold text-white tracking-tight leading-tight">
                 Claim Your Love Certificate 💝
               </h2>
-              <p className="text-sm md:text-base text-rose-200/85 font-medium max-w-xl mx-auto leading-relaxed">
+              <p className="text-xs sm:text-sm md:text-base text-rose-200/85 font-medium max-w-xl mx-auto leading-relaxed">
                 Answer all questions correctly (<span className="text-rose-400 font-bold">Full Marks</span>) to unlock your Love Certificate, special message & secret envelopes!
               </p>
             </div>
 
-            <div className="bg-[#18080f]/95 backdrop-blur-md border-2 border-rose-600/70 rounded-3xl p-5 sm:p-8 md:p-10 shadow-2xl space-y-5 sm:space-y-6 relative overflow-hidden">
+            <div className="bg-[#18080f]/95 backdrop-blur-md border-2 border-rose-600/70 rounded-3xl p-5 sm:p-7 md:p-8 shadow-2xl space-y-4 sm:space-y-5 relative overflow-hidden">
               <div className="absolute top-0 right-0 w-60 h-60 bg-rose-600/15 rounded-full blur-3xl pointer-events-none" />
 
               {!quizCompleted ? (
-                <div className="space-y-5 sm:space-y-6 relative z-10">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs font-extrabold text-rose-300 uppercase tracking-widest border-b border-rose-900/50 pb-3 tabular-nums">
+                <div className="space-y-4 sm:space-y-5 relative z-10">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs font-extrabold text-rose-300 uppercase tracking-widest border-b border-rose-900/50 pb-2.5 tabular-nums">
                     <span>Question {currentQuizIndex + 1} of {quizQuestions.length}</span>
                     <span>Score: {quizScore} / {quizQuestions.length}</span>
                   </div>
@@ -822,12 +834,12 @@ export default function App() {
 
       </main>
 
-      <footer className="mt-16 sm:mt-24 border-t border-rose-950 px-4 sm:px-6 py-6 sm:py-8 text-center text-xs text-rose-400/60 relative z-30">
+      <footer className="mt-auto border-t border-rose-950 px-4 sm:px-6 py-4 sm:py-6 text-center text-xs text-rose-400/60 relative z-30">
         <p className="max-w-3xl mx-auto leading-relaxed">Made with endless love by Abid for his wonderful wife Era · 6th Anniversary (18/12/2026)</p>
       </footer>
 
       {/* Level Five - Tumi (Starts at 60s / 1m, player auto-hidden) */}
-      <div className={showMiniPlayer ? 'fixed bottom-4 right-4 z-40' : 'fixed bottom-0 right-0 w-px h-px opacity-0 pointer-events-none overflow-hidden'}>
+      <div className={showMiniPlayer ? 'fixed bottom-4 right-4 z-40' : 'fixed top-0 left-0 w-0 h-0 opacity-0 pointer-events-none overflow-hidden'}>
         <div className="bg-[#16060c]/95 border border-rose-800/70 rounded-2xl shadow-2xl backdrop-blur-md overflow-hidden w-[calc(100vw-2rem)] sm:w-72">
           <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-rose-900/50">
             <div className="flex items-center gap-2 min-w-0">
