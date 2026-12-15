@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="eaGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#be123c" />
+      <stop offset="55%" stop-color="#e11d48" />
+      <stop offset="100%" stop-color="#ec4899" />
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#eaGrad)" stroke="#fda4af" stroke-width="2.5" />
+  <path
+    d="M32 16.5c-1.8-2.2-5.4-2.1-7 .3-1.4 2.1-.9 4.9 1 6.7L32 28.8l6-5.3c1.9-1.8 2.4-4.6 1-6.7-1.6-2.4-5.2-2.5-7-.3z"
+    fill="#ffe4e6"
+    opacity="0.95"
+  />
+  <text
+    x="32"
+    y="47"
+    text-anchor="middle"
+    fill="#ffffff"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-weight="700"
+    font-size="18.5"
+    letter-spacing="-0.5"
+  >E&amp;A</text>
+</svg>
