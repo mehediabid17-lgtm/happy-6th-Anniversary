@@ -770,45 +770,45 @@ export default function App() {
 
             {!popupCandleBlown ? (
               <div className="py-3 sm:py-4 flex flex-col items-center justify-center space-y-5 relative z-10">
-                {/* Realistic Candle, Flame, Smoke & Cake */}
-                <div className="relative pt-12 flex flex-col items-center cursor-pointer group select-none" onClick={handleBlowPopupCandle}>
+                {/* Realistic Candle, Flame, Smoke & Two-Tier Decorated Anniversary Cake */}
+                <div className="relative pt-10 flex flex-col items-center cursor-pointer group select-none" onClick={handleBlowPopupCandle}>
                   {/* Wind Gust Launching Upward From Blow Button Toward Flame */}
                   {isBlowingCandle && (
-                    <div className="absolute inset-x-0 -top-4 bottom-0 pointer-events-none z-30 flex items-center justify-center overflow-visible">
+                    <div className="absolute inset-x-0 -top-6 bottom-0 pointer-events-none z-30 flex items-start justify-center overflow-visible">
                       <svg
-                        viewBox="0 0 120 150"
-                        className="w-32 h-40 animate-wind-gust drop-shadow-[0_0_10px_rgba(186,230,253,0.75)]"
+                        viewBox="0 0 120 190"
+                        className="w-36 h-48 animate-wind-gust drop-shadow-[0_0_12px_rgba(186,230,253,0.8)]"
                       >
                         <path
-                          d="M42 140 Q 28 98 48 62 T 44 10"
+                          d="M40 180 Q 24 125 46 78 T 42 10"
                           fill="none"
                           stroke="rgba(224,242,254,0.85)"
                           strokeWidth="2.5"
                           strokeLinecap="round"
                         />
                         <path
-                          d="M60 145 Q 74 96 56 58 T 62 6"
+                          d="M60 185 Q 76 122 56 72 T 62 6"
                           fill="none"
-                          stroke="rgba(255,255,255,0.9)"
+                          stroke="rgba(255,255,255,0.92)"
                           strokeWidth="3"
                           strokeLinecap="round"
                         />
                         <path
-                          d="M78 138 Q 92 98 72 64 T 76 14"
+                          d="M80 178 Q 96 125 74 80 T 78 14"
                           fill="none"
                           stroke="rgba(186,230,253,0.8)"
                           strokeWidth="2.2"
                           strokeLinecap="round"
                         />
                         <path
-                          d="M34 74 Q 20 64 32 54"
+                          d="M32 94 Q 18 82 30 70"
                           fill="none"
                           stroke="rgba(224,242,254,0.75)"
                           strokeWidth="2"
                           strokeLinecap="round"
                         />
                         <path
-                          d="M84 68 Q 98 58 84 48"
+                          d="M86 86 Q 100 74 86 62"
                           fill="none"
                           stroke="rgba(224,242,254,0.75)"
                           strokeWidth="2"
@@ -819,10 +819,10 @@ export default function App() {
                   )}
 
                   {/* Candle Body + Realistic Layered Fire */}
-                  <div className="relative flex flex-col items-center">
+                  <div className="relative flex flex-col items-center z-20">
                     {/* Ambient Warm Firelight Aura */}
                     <div
-                      className={`absolute -top-8 left-1/2 w-24 h-24 rounded-full bg-amber-400/35 blur-2xl pointer-events-none transition-opacity duration-500 ${
+                      className={`absolute -top-8 left-1/2 w-24 h-24 rounded-full bg-amber-400/40 blur-2xl pointer-events-none transition-opacity duration-500 ${
                         isBlowingCandle ? 'opacity-0' : 'animate-flame-glow'
                       }`}
                     />
@@ -842,34 +842,123 @@ export default function App() {
                       }`}
                     >
                       <div className="relative w-7 h-11">
-                        {/* Outer Amber/Orange Flame */}
-                        <div className="absolute inset-0 bg-gradient-to-t from-orange-600 via-amber-400 to-yellow-200 rounded-[50%_50%_50%_50%/68%_68%_32%_32%] shadow-[0_0_22px_rgba(251,191,36,0.9)]" />
-                        {/* Middle Bright Golden Flame */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-orange-600 via-amber-400 to-yellow-200 rounded-[50%_50%_50%_50%/68%_68%_32%_32%] shadow-[0_0_22px_rgba(251,191,36,0.95)]" />
                         <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-4.5 h-8 bg-gradient-to-t from-amber-300 via-yellow-200 to-white rounded-[50%_50%_50%_50%/68%_68%_32%_32%]" />
-                        {/* Inner Hot White Core + Oxygen Blue Base */}
                         <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-2.5 h-4 bg-gradient-to-t from-sky-400/80 via-white to-yellow-100 rounded-full blur-[0.4px]" />
                       </div>
                     </div>
 
                     {/* Charred Wick */}
-                    <div className="w-[3px] h-3 rounded-t-full bg-gradient-to-t from-stone-900 via-stone-700 to-orange-300 relative z-10 -mb-0.5" />
+                    <div className="w-[3px] h-2.5 rounded-t-full bg-gradient-to-t from-stone-900 via-stone-700 to-orange-300 relative z-10 -mb-0.5" />
 
-                    {/* Realistic Wax Candle With Melted Rim & Drips */}
-                    <div className="relative w-7 h-16 rounded-t-md rounded-b-sm bg-gradient-to-r from-[#d49fb2] via-[#fff5f8] to-[#bf7e96] border-x border-rose-200/40 shadow-inner">
-                      {/* Concave Wax Pool Top */}
+                    {/* Realistic Striped Spiral Wax Candle With Melted Rim & Drips */}
+                    <div className="relative w-6 h-13 rounded-t-md rounded-b-sm bg-gradient-to-r from-[#d49fb2] via-[#fff5f8] to-[#bf7e96] border-x border-rose-200/50 shadow-inner overflow-visible">
                       <div className="absolute -top-1 inset-x-0 h-2 rounded-full bg-gradient-to-b from-rose-100 to-rose-300 border border-rose-200/70" />
-                      {/* Melted Wax Drips */}
-                      <div className="absolute top-1 left-1 w-1.5 h-5 rounded-b-full bg-gradient-to-b from-white/95 to-rose-200/80 shadow-sm" />
-                      <div className="absolute top-1.5 right-1.5 w-1 h-3.5 rounded-b-full bg-gradient-to-b from-white/90 to-rose-200/70" />
+                      <div className="absolute inset-0 opacity-25 bg-[repeating-linear-gradient(135deg,#f59e0b_0px,#f59e0b_2px,transparent_2px,transparent_7px)] rounded-t-md pointer-events-none" />
+                      <div className="absolute top-1 left-1 w-1.5 h-4.5 rounded-b-full bg-gradient-to-b from-white/95 to-rose-200/80 shadow-sm" />
+                      <div className="absolute top-1.5 right-1 w-1 h-3 rounded-b-full bg-gradient-to-b from-white/90 to-rose-200/70" />
+                    </div>
+
+                    {/* Gold Candle Holder Collar */}
+                    <div className="w-8 h-1.5 rounded-full bg-gradient-to-r from-amber-600 via-yellow-200 to-amber-600 border border-amber-200/60 shadow-md -mt-0.5 relative z-20" />
+                  </div>
+
+                  {/* TOP TIER: Velvet Berry & Piped Cream Layer */}
+                  <div className="relative z-10 -mt-0.5 flex flex-col items-center">
+                    {/* Piped Cream Rosettes & Strawberries on Top Rim */}
+                    <div className="relative w-32 sm:w-36 flex items-end justify-between px-2.5 -mb-1.5 z-20 pointer-events-none">
+                      <div className="flex items-end gap-1">
+                        <div className="w-3.5 h-4 rounded-t-full rounded-b-md bg-gradient-to-b from-red-400 via-rose-600 to-rose-800 border border-rose-300/40 shadow-sm relative">
+                          <div className="w-2.5 h-1 bg-emerald-500 rounded-full -mt-0.5 mx-auto" />
+                        </div>
+                        <div className="w-3.5 h-3 rounded-full bg-gradient-to-b from-white via-rose-50 to-pink-200 shadow-sm" />
+                      </div>
+                      <div className="flex items-end gap-1">
+                        <div className="w-3.5 h-3 rounded-full bg-gradient-to-b from-white via-rose-50 to-pink-200 shadow-sm" />
+                        <div className="w-3.5 h-4 rounded-t-full rounded-b-md bg-gradient-to-b from-red-400 via-rose-600 to-rose-800 border border-rose-300/40 shadow-sm relative">
+                          <div className="w-2.5 h-1 bg-emerald-500 rounded-full -mt-0.5 mx-auto" />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Top Tier Cake Body */}
+                    <div className="relative w-32 sm:w-36 h-12 sm:h-13 rounded-t-2xl rounded-b-lg bg-gradient-to-r from-[#7a0e2e] via-[#d91b52] to-[#680b26] border-x border-t border-rose-300/35 shadow-[inset_0_2px_10px_rgba(255,255,255,0.2),0_10px_20px_rgba(0,0,0,0.45)] overflow-hidden">
+                      {/* Glossy Whipped Cream Drip Frosting */}
+                      <div className="absolute top-0 inset-x-0 h-3 bg-gradient-to-b from-[#fffbfc] via-rose-100 to-pink-200 shadow-sm" />
+                      <div className="absolute top-2.5 left-2 w-3 h-4 rounded-b-full bg-gradient-to-b from-rose-100 to-pink-200 shadow-sm" />
+                      <div className="absolute top-2.5 left-7 w-2.5 h-5.5 rounded-b-full bg-gradient-to-b from-white to-pink-200 shadow-sm" />
+                      <div className="absolute top-2.5 left-13 w-3 h-3.5 rounded-b-full bg-gradient-to-b from-rose-100 to-pink-200 shadow-sm" />
+                      <div className="absolute top-2.5 right-8 w-2.5 h-5 rounded-b-full bg-gradient-to-b from-white to-pink-200 shadow-sm" />
+                      <div className="absolute top-2.5 right-2.5 w-3 h-4 rounded-b-full bg-gradient-to-b from-rose-100 to-pink-200 shadow-sm" />
+
+                      {/* Warm Candlelight Sheen on Upper Tier */}
+                      <div className={`absolute inset-x-4 top-0 h-7 bg-amber-300/20 blur-md rounded-full pointer-events-none transition-opacity duration-500 ${isBlowingCandle ? 'opacity-0' : 'opacity-100'}`} />
+
+                      {/* Gold Sugar Pearls & Heart Accent */}
+                      <div className="absolute bottom-2 inset-x-0 flex items-center justify-center gap-2.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-200 shadow-[0_0_6px_rgba(253,230,138,0.9)]" />
+                        <span className="w-2 h-2 rounded-full bg-amber-100 shadow-[0_0_8px_rgba(253,230,138,0.95)]" />
+                        <span className="text-[10px] leading-none text-amber-200 drop-shadow">✦</span>
+                        <span className="w-2 h-2 rounded-full bg-amber-100 shadow-[0_0_8px_rgba(253,230,138,0.95)]" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-200 shadow-[0_0_6px_rgba(253,230,138,0.9)]" />
+                      </div>
+                    </div>
+
+                    {/* Gold & Pearl Piping Border Between Tiers */}
+                    <div className="w-34 sm:w-38 h-2 -mt-0.5 rounded-full bg-gradient-to-r from-amber-500/80 via-amber-100 to-amber-500/80 border border-amber-200/60 shadow-md z-20 flex items-center justify-around px-2">
+                      {Array.from({ length: 7 }).map((_, idx) => (
+                        <span key={idx} className="w-1.5 h-1.5 rounded-full bg-white shadow-sm" />
+                      ))}
                     </div>
                   </div>
 
-                  {/* Anniversary Cake With Cream Frosting Rim */}
-                  <div className="relative w-36 h-16 bg-gradient-to-tr from-rose-700 via-pink-600 to-rose-500 rounded-2xl shadow-2xl border border-rose-400/40 flex items-center justify-center overflow-hidden">
-                    <div className="absolute top-0 inset-x-0 h-3 bg-gradient-to-b from-rose-100 to-pink-200/90 rounded-b-xl shadow-sm" />
-                    <span className="relative z-10 text-white font-playfair font-bold text-base pt-1.5 drop-shadow">
-                      6 Years ❤️
-                    </span>
+                  {/* BOTTOM TIER: Royal Rose-Velvet Tier With Gold Plaque */}
+                  <div className="relative z-10 -mt-0.5 flex flex-col items-center">
+                    <div className="relative w-48 sm:w-56 h-18 sm:h-20 rounded-t-2xl rounded-b-xl bg-gradient-to-r from-[#5b0821] via-[#be123c] to-[#4c061b] border-x border-t border-rose-300/35 shadow-[inset_0_3px_12px_rgba(255,255,255,0.16),0_14px_28px_rgba(0,0,0,0.65)] flex items-center justify-center overflow-hidden">
+                      {/* Soft Cylindrical Specular Highlight */}
+                      <div className="absolute inset-y-0 left-1/4 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent pointer-events-none" />
+
+                      {/* Scalloped Cream Frosting & Rich Berry Drips */}
+                      <div className="absolute top-0 inset-x-0 h-3.5 bg-gradient-to-b from-[#fffbfc] via-rose-100 to-pink-200 shadow-sm" />
+                      <div className="absolute top-3 left-2.5 w-3.5 h-4.5 rounded-b-full bg-gradient-to-b from-rose-100 to-pink-200 shadow-sm" />
+                      <div className="absolute top-3 left-8 w-3 h-6.5 rounded-b-full bg-gradient-to-b from-white to-pink-200 shadow-sm" />
+                      <div className="absolute top-3 left-15 w-2.5 h-4 rounded-b-full bg-gradient-to-b from-rose-100 to-pink-200 shadow-sm" />
+                      <div className="absolute top-3 right-15 w-2.5 h-4.5 rounded-b-full bg-gradient-to-b from-rose-100 to-pink-200 shadow-sm" />
+                      <div className="absolute top-3 right-8 w-3 h-6 rounded-b-full bg-gradient-to-b from-white to-pink-200 shadow-sm" />
+                      <div className="absolute top-3 right-2.5 w-3.5 h-4 rounded-b-full bg-gradient-to-b from-rose-100 to-pink-200 shadow-sm" />
+
+                      {/* Gold Ribbon Band */}
+                      <div className="absolute inset-x-0 bottom-3.5 h-1 bg-gradient-to-r from-amber-700/40 via-amber-200/80 to-amber-700/40 pointer-events-none" />
+
+                      {/* Center Embossed Gold Anniversary Plaque */}
+                      <div className="relative z-10 mt-2.5 px-4 py-1 rounded-full bg-gradient-to-b from-[#330816]/95 to-[#1b030b]/95 border border-amber-300/70 shadow-[0_2px_12px_rgba(251,191,36,0.35)] flex items-center gap-1.5">
+                        <span className="text-[10px] text-amber-300">✦</span>
+                        <span className="text-transparent bg-gradient-to-r from-amber-100 via-white to-rose-200 bg-clip-text font-playfair font-extrabold text-sm sm:text-base tracking-wide drop-shadow">
+                          6 Years ❤️
+                        </span>
+                        <span className="text-[10px] text-amber-300">✦</span>
+                      </div>
+                    </div>
+
+                    {/* Base Piped Cream Rosettes */}
+                    <div className="w-50 sm:w-58 h-2.5 -mt-1.5 z-20 flex items-center justify-around px-2 pointer-events-none">
+                      {Array.from({ length: 11 }).map((_, idx) => (
+                        <span
+                          key={idx}
+                          className="w-3.5 h-2.5 rounded-full bg-gradient-to-b from-white via-rose-100 to-pink-200 border border-rose-200/50 shadow-sm"
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* ORNATE ROSE-GOLD PEDESTAL CAKE STAND */}
+                  <div className="relative flex flex-col items-center -mt-0.5 z-0">
+                    {/* Porcelain & Rose-Gold Rim Platter */}
+                    <div className="w-56 sm:w-64 h-3 rounded-full bg-gradient-to-r from-amber-600/80 via-rose-100 to-amber-600/80 border border-amber-200/70 shadow-[0_6px_16px_rgba(0,0,0,0.65)]" />
+                    {/* Fluted Pedestal Stem */}
+                    <div className="w-12 h-4 bg-gradient-to-r from-amber-700 via-amber-200 to-amber-700 border-x border-amber-100/40 shadow-inner" />
+                    {/* Flared Stand Foot */}
+                    <div className="w-28 sm:w-32 h-2.5 rounded-t-full rounded-b-lg bg-gradient-to-r from-amber-700 via-amber-100 to-amber-700 border border-amber-200/50 shadow-[0_8px_18px_rgba(0,0,0,0.8)]" />
                   </div>
                 </div>
 
