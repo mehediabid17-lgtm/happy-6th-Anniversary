@@ -67,8 +67,12 @@ export default function App() {
   const hasStartedAt0101Ref = useRef<boolean>(false);
   const entryCountdownRef = useRef<number>(10);
   const musicActuallyPlayingRef = useRef<boolean>(false);
+  const playerStateRef = useRef<number>(-1);
+  const lastPlayAttemptRef = useRef<number>(0);
+  const countdownMusicTriggeredRef = useRef<boolean>(false);
   const userPausedMusicRef = useRef<boolean>(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const candleTimerRef = useRef<number | null>(null);
   const [floatingHearts, setFloatingHearts] = useState<{ id: number; x: number; y: number; size: number }[]>([]);
 
   // Post-login celebratory animation overlay state (with candle blowing + 40-sec celebration)
@@ -140,15 +144,20 @@ export default function App() {
     const vh = typeof window !== 'undefined' ? window.innerHeight : 600;
     const baseX = e ? e.clientX : vw / 2 + (Math.random() * 160 - 80);
     const baseY = e ? e.clientY : vh / 2 + (Math.random() * 160 - 80);
+    const batchBase = Date.now() + Math.random();
 
     const newHearts = Array.from({ length: 8 }).map((_, i) => ({
-      id: Date.now() + i,
+      id: batchBase + i + Math.random(),
       x: Math.min(Math.max(baseX + (Math.random() * 120 - 60), 20), Math.max(20, vw - 48)),
       y: Math.min(Math.max(baseY + (Math.random() * 80 - 40), 20), Math.max(20, vh - 48)),
       size: Math.floor(Math.random() * 24) + 18,
     }));
 
-    setFloatingHearts(prev => [...prev.slice(-30), ...newHearts]);
+    const batchIds = new Set(newHearts.map(h => h.id));
+    setFloatingHearts(prev => [...prev.slice(-24), ...newHearts]);
+    window.setTimeout(() => {
+      setFloatingHearts(prev => prev.filter(h => !batchIds.has(h.id)));
+    }, 2700);
   };
 
   const sendYouTubeCommand = (
@@ -172,8 +181,20 @@ export default function App() {
     }
   };
 
-  const startMusicFrom0101 = (forceSeek = false) => {
+  const startMusicFrom0101 = (forceSeek = false, bypassDebounce = false) => {
     userPausedMusicRef.current = false;
+
+    // Never interrupt an active playing or buffering stream unless explicitly requested
+    if (!bypassDebounce && (playerStateRef.current === 1 || playerStateRef.current === 3)) {
+      return;
+    }
+
+    const now = Date.now();
+    if (!bypassDebounce && now - lastPlayAttemptRef.current < 800) {
+      return;
+    }
+    lastPlayAttemptRef.current = now;
+
     const player = ytPlayerRef.current;
 
     if (player && playerReadyRef.current) {
@@ -217,10 +238,17 @@ export default function App() {
       setIsPlayingMusic(false);
     } else {
       userPausedMusicRef.current = false;
+      lastPlayAttemptRef.current = 0;
       if (player && playerReadyRef.current) {
         try {
           player.unMute();
           player.setVolume(100);
+          if (!hasStartedAt0101Ref.current) {
+            const current = typeof player.getCurrentTime === 'function' ? player.getCurrentTime() : 61;
+            if (current < 59) {
+              player.seekTo(61, true);
+            }
+          }
           player.playVideo();
         } catch {
           sendYouTubeCommand('unMute');
@@ -246,10 +274,11 @@ export default function App() {
             ytPlayerRef.current = event.target;
             playerReadyRef.current = true;
             if (entryCountdownRef.current === 0 && !userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
-              startMusicFrom0101(false);
+              startMusicFrom0101(false, true);
             }
           },
           onStateChange: (event) => {
+            playerStateRef.current = event.data;
             if (event.data === 1) {
               musicActuallyPlayingRef.current = true;
               setIsPlayingMusic(true);
@@ -284,6 +313,11 @@ export default function App() {
         document.head.appendChild(tag);
       }
     }
+
+    return () => {
+      ytPlayerRef.current = null;
+      playerReadyRef.current = false;
+    };
   }, []);
 
   // Backup postMessage listener for YouTube player state events
@@ -296,11 +330,12 @@ export default function App() {
         const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
         if (data && typeof data === 'object' && data.info && typeof data.info.playerState === 'number') {
           const state = data.info.playerState;
+          playerStateRef.current = state;
           if (state === 1) {
             musicActuallyPlayingRef.current = true;
             hasStartedAt0101Ref.current = true;
             setIsPlayingMusic(true);
-          } else if (state === 2) {
+          } else if (state === 2 || state === 0) {
             musicActuallyPlayingRef.current = false;
           }
         }
@@ -330,64 +365,67 @@ export default function App() {
         // Ignore audio context errors
       }
 
-      if (entryCountdownRef.current === 0 && !userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
+      if (
+        entryCountdownRef.current === 0 &&
+        !userPausedMusicRef.current &&
+        !musicActuallyPlayingRef.current &&
+        playerStateRef.current !== 3
+      ) {
         startMusicFrom0101(!hasStartedAt0101Ref.current);
       }
     };
 
     window.addEventListener('pointerdown', handleGesture, { capture: true, passive: true });
-    window.addEventListener('touchstart', handleGesture, { capture: true, passive: true });
-    window.addEventListener('click', handleGesture, { capture: true, passive: true });
     window.addEventListener('keydown', handleGesture, { capture: true, passive: true });
     return () => {
       window.removeEventListener('pointerdown', handleGesture, { capture: true });
-      window.removeEventListener('touchstart', handleGesture, { capture: true });
-      window.removeEventListener('click', handleGesture, { capture: true });
       window.removeEventListener('keydown', handleGesture, { capture: true });
     };
   }, []);
 
-  // 10-second entrance countdown when entering the website; starts music from 01:01 once finished
+  // 10-second entrance countdown tick (pure state decrement)
   useEffect(() => {
     entryCountdownRef.current = entryCountdown;
     if (entryCountdown <= 0) return;
 
-    const entryTimer = setInterval(() => {
-      setEntryCountdown(prev => {
-        if (prev <= 1) {
-          clearInterval(entryTimer);
-          entryCountdownRef.current = 0;
-          registerYouTubeListener();
-          startMusicFrom0101(false);
-          setTimeout(() => {
-            if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
-              startMusicFrom0101(false);
-            }
-          }, 450);
-          setTimeout(() => {
-            if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
-              startMusicFrom0101(true);
-            }
-          }, 1200);
-          setTimeout(() => {
-            if (!musicActuallyPlayingRef.current) {
-              setIsPlayingMusic(false);
-            }
-          }, 2200);
-          return 0;
-        }
-        entryCountdownRef.current = prev - 1;
-        return prev - 1;
-      });
+    const entryTimer = window.setInterval(() => {
+      setEntryCountdown(prev => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
 
-    return () => clearInterval(entryTimer);
+    return () => window.clearInterval(entryTimer);
   }, [entryCountdown > 0]);
+
+  // Start song from 01:01 automatically when the 10-second countdown finishes
+  useEffect(() => {
+    entryCountdownRef.current = entryCountdown;
+    if (entryCountdown !== 0 || countdownMusicTriggeredRef.current) return;
+
+    countdownMusicTriggeredRef.current = true;
+    registerYouTubeListener();
+    startMusicFrom0101(false, true);
+
+    const retry1 = window.setTimeout(() => {
+      if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current && playerStateRef.current !== 3) {
+        startMusicFrom0101(false, true);
+      }
+    }, 900);
+
+    const verifyTimer = window.setTimeout(() => {
+      if (!musicActuallyPlayingRef.current && playerStateRef.current !== 3) {
+        setIsPlayingMusic(false);
+      }
+    }, 2600);
+
+    return () => {
+      window.clearTimeout(retry1);
+      window.clearTimeout(verifyTimer);
+    };
+  }, [entryCountdown]);
 
   const handleLoginSuccess = () => {
     setIsLoggedIn(true);
     setShowAnniversaryPopup(true);
-    if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
+    if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current && playerStateRef.current !== 3) {
       startMusicFrom0101(!hasStartedAt0101Ref.current);
     }
   };
@@ -396,19 +434,19 @@ export default function App() {
   useEffect(() => {
     if (!showAnniversaryPopup || !popupCandleBlown) return;
 
-    const countdownInterval = setInterval(() => {
-      setCelebrationSecondsLeft(prev => {
-        if (prev <= 1) {
-          clearInterval(countdownInterval);
-          setShowAnniversaryPopup(false);
-          return 0;
-        }
-        return prev - 1;
-      });
+    const countdownInterval = window.setInterval(() => {
+      setCelebrationSecondsLeft(prev => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
 
-    return () => clearInterval(countdownInterval);
+    return () => window.clearInterval(countdownInterval);
   }, [showAnniversaryPopup, popupCandleBlown]);
+
+  // Close anniversary wish show once 40s completes
+  useEffect(() => {
+    if (showAnniversaryPopup && popupCandleBlown && celebrationSecondsLeft <= 0) {
+      setShowAnniversaryPopup(false);
+    }
+  }, [showAnniversaryPopup, popupCandleBlown, celebrationSecondsLeft]);
 
   // Continuous background emoji throwing animation across all screens
   useEffect(() => {
@@ -422,7 +460,7 @@ export default function App() {
     }));
     setCelebrationEmojis(initialWave);
 
-    const emojiInterval = setInterval(() => {
+    const emojiInterval = window.setInterval(() => {
       setCelebrationEmojis(prev => [
         ...prev.slice(-28),
         {
@@ -434,33 +472,46 @@ export default function App() {
       ]);
     }, 420);
 
-    return () => clearInterval(emojiInterval);
+    return () => window.clearInterval(emojiInterval);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (candleTimerRef.current !== null) {
+        window.clearTimeout(candleTimerRef.current);
+      }
+    };
   }, []);
 
   const handleBlowPopupCandle = () => {
     if (popupCandleBlown || isBlowingCandle) return;
     setIsBlowingCandle(true);
 
-    setTimeout(() => {
+    candleTimerRef.current = window.setTimeout(() => {
       const emojiPool = ['❤️', '💖', '🌹', '✨', '🥰', '🥂', '💐', '💍', '💞', '🎉', '💝'];
       const initialBurst = Array.from({ length: 10 }).map((_, idx) => ({
-        id: Date.now() + idx,
+        id: Date.now() + idx + Math.random(),
         emoji: emojiPool[Math.floor(Math.random() * emojiPool.length)],
         left: Math.floor(Math.random() * 90) + 5,
         size: Math.floor(Math.random() * 20) + 22,
       }));
-      setCelebrationEmojis(initialBurst);
+      setCelebrationEmojis(prev => [...prev.slice(-18), ...initialBurst]);
       setCelebrationSecondsLeft(40);
       setIsBlowingCandle(false);
       setPopupCandleBlown(true);
-    }, 1450);
+    }, 1550);
   };
 
   const handleDownloadCertificate = async () => {
     if (!certificateRef.current) return;
     try {
       setIsDownloading(true);
-      const dataUrl = await toPng(certificateRef.current, { cacheBust: true, quality: 0.95 });
+      let dataUrl: string;
+      try {
+        dataUrl = await toPng(certificateRef.current, { cacheBust: true, quality: 0.95, pixelRatio: 2 });
+      } catch {
+        dataUrl = await toPng(certificateRef.current, { quality: 0.95, pixelRatio: 2, skipFonts: true });
+      }
       const link = document.createElement('a');
       link.download = 'Era_and_Abid_6th_Anniversary_Certificate.png';
       link.href = dataUrl;
@@ -484,13 +535,13 @@ export default function App() {
   useEffect(() => {
     if (!showCongratsPopup) return;
 
-    const congratsTimer = setTimeout(() => {
+    const congratsTimer = window.setTimeout(() => {
       setShowCongratsPopup(false);
       setCertificateUnlocked(true);
-      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      window.scrollTo(0, 0);
     }, 6200);
 
-    return () => clearTimeout(congratsTimer);
+    return () => window.clearTimeout(congratsTimer);
   }, [showCongratsPopup]);
 
   const nextQuizQuestion = () => {
@@ -897,7 +948,7 @@ export default function App() {
 
           <div className="relative z-20 flex flex-col items-center text-center gap-3 px-2 animate-congrats-text">
             <div className="w-20 sm:w-28 h-[2px] bg-gradient-to-r from-transparent via-rose-400 to-transparent opacity-80" />
-            <h2 className="text-4xl sm:text-6xl md:text-7xl font-playfair font-extrabold italic tracking-wide bg-gradient-to-r from-rose-200 via-white to-pink-300 bg-clip-text text-transparent drop-shadow-[0_0_28px_rgba(244,63,94,0.75)] leading-tight py-1">
+            <h2 className="text-[clamp(2rem,9vw,4.5rem)] whitespace-nowrap font-playfair font-extrabold italic tracking-wide bg-gradient-to-r from-rose-200 via-white to-pink-300 bg-clip-text text-transparent drop-shadow-[0_0_28px_rgba(244,63,94,0.75)] leading-tight py-1">
               Congratulations
             </h2>
             <div className="w-20 sm:w-28 h-[2px] bg-gradient-to-r from-transparent via-rose-400 to-transparent opacity-80" />
@@ -948,7 +999,7 @@ export default function App() {
         {floatingHearts.map(heart => (
           <div
             key={heart.id}
-            className="absolute pointer-events-none text-rose-500 animate-float select-none"
+            className="absolute pointer-events-none text-rose-500 animate-float-heart select-none"
             style={{ left: heart.x, top: heart.y, fontSize: `${heart.size}px` }}
           >
             ❤️
