@@ -139,12 +139,21 @@ export default function App() {
     }
   };
 
-  // 10-second entrance countdown when entering the website
+  // 10-second entrance countdown when entering the website; starts music once finished
   useEffect(() => {
     if (entryCountdown <= 0) return;
 
     const entryTimer = setInterval(() => {
-      setEntryCountdown(prev => (prev <= 1 ? 0 : prev - 1));
+      setEntryCountdown(prev => {
+        if (prev <= 1) {
+          clearInterval(entryTimer);
+          setIsPlayingMusic(true);
+          setTimeout(() => sendYouTubeCommand('playVideo'), 450);
+          setTimeout(() => sendYouTubeCommand('playVideo'), 1100);
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
 
     return () => clearInterval(entryTimer);
@@ -269,10 +278,11 @@ export default function App() {
     setActiveEnvelope(env);
   };
 
-  if (entryCountdown > 0) {
-    const entryProgressPct = ((10 - entryCountdown) / 10) * 100;
+  const renderMainStage = () => {
+    if (entryCountdown > 0) {
+      const entryProgressPct = ((10 - entryCountdown) / 10) * 100;
 
-    return (
+      return (
       <div className="h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden font-sans">
         {/* Continuous Emoji Throwing Background Animation */}
         <div className="fixed inset-0 overflow-hidden pointer-events-none z-[5]">
@@ -328,11 +338,11 @@ export default function App() {
           </div>
         </div>
       </div>
-    );
-  }
+      );
+    }
 
-  if (!isLoggedIn) {
-    return (
+    if (!isLoggedIn) {
+      return (
       <div className="h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden font-sans">
         {/* Continuous Emoji Throwing Background Animation */}
         <div className="fixed inset-0 overflow-hidden pointer-events-none z-[5]">
@@ -424,11 +434,11 @@ export default function App() {
           </div>
         </div>
       </div>
-    );
-  }
+      );
+    }
 
-  return (
-    <div className={`${showAnniversaryPopup || showCongratsPopup ? 'h-dvh overflow-hidden' : 'min-h-dvh overflow-x-clip'} w-full bg-[#0d0407] text-[#fce7f3] selection:bg-rose-500 selection:text-white relative flex flex-col font-sans`}>
+    return (
+      <div className={`${showAnniversaryPopup || showCongratsPopup ? 'h-dvh overflow-hidden' : 'min-h-dvh overflow-x-clip'} w-full bg-[#0d0407] text-[#fce7f3] selection:bg-rose-500 selection:text-white relative flex flex-col font-sans`}>
       
       {/* Continuous Emoji Throwing Background Animation (Behind main content & header) */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none z-10">
@@ -876,36 +886,45 @@ export default function App() {
       <footer className="mt-auto border-t border-rose-950 px-4 sm:px-6 py-4 sm:py-6 text-center text-xs text-rose-400/60 relative z-30">
         <p className="max-w-3xl mx-auto leading-relaxed">Made with endless love by Abid for his wonderful wife Era · 6th Anniversary (18/12/2026)</p>
       </footer>
-
-      {/* Level Five - Tumi (Starts at 60s / 1m, player auto-hidden) */}
-      <div className={showMiniPlayer ? 'fixed bottom-4 right-4 z-40' : 'fixed top-0 left-0 w-0 h-0 opacity-0 pointer-events-none overflow-hidden'}>
-        <div className="bg-[#16060c]/95 border border-rose-800/70 rounded-2xl shadow-2xl backdrop-blur-md overflow-hidden w-[calc(100vw-2rem)] sm:w-72">
-          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-rose-900/50">
-            <div className="flex items-center gap-2 min-w-0">
-              <Music className={`w-3.5 h-3.5 text-rose-400 shrink-0 ${isPlayingMusic ? 'animate-spin' : ''}`} />
-              <div className="truncate">
-                <p className="text-xs font-bold text-white truncate">Tumi — Level Five</p>
-                <p className="text-[11px] text-rose-300/80 truncate italic">স্বপ্নে আমার তোমার ছবি...</p>
-              </div>
-            </div>
-            <button
-              onClick={() => setShowMiniPlayer(false)}
-              className="text-[11px] font-semibold text-rose-300 hover:text-white px-2 py-1 rounded-lg bg-rose-950/70 shrink-0 cursor-pointer"
-            >
-              Hide
-            </button>
-          </div>
-          <iframe
-            ref={musicIframeRef}
-            width="288"
-            height="162"
-            src="https://www.youtube.com/embed/NQp3cbSkqbo?autoplay=1&start=60&enablejsapi=1&loop=1&playlist=NQp3cbSkqbo"
-            title="Tumi - Level Five"
-            allow="autoplay; encrypted-media"
-            className="w-full aspect-video border-0"
-          />
-        </div>
-      </div>
     </div>
+    );
+  };
+
+  return (
+    <>
+      {renderMainStage()}
+
+      {/* Level Five - Tumi (Starts right after 10s countdown from 01:01 / 61s, player auto-hidden) */}
+      {entryCountdown === 0 && (
+        <div className={showMiniPlayer ? 'fixed bottom-4 right-4 z-40' : 'fixed top-0 left-0 w-0 h-0 opacity-0 pointer-events-none overflow-hidden'}>
+          <div className="bg-[#16060c]/95 border border-rose-800/70 rounded-2xl shadow-2xl backdrop-blur-md overflow-hidden w-[calc(100vw-2rem)] sm:w-72">
+            <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-rose-900/50">
+              <div className="flex items-center gap-2 min-w-0">
+                <Music className={`w-3.5 h-3.5 text-rose-400 shrink-0 ${isPlayingMusic ? 'animate-spin' : ''}`} />
+                <div className="truncate">
+                  <p className="text-xs font-bold text-white truncate">Tumi — Level Five</p>
+                  <p className="text-[11px] text-rose-300/80 truncate italic">স্বপ্নে আমার তোমার ছবি...</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowMiniPlayer(false)}
+                className="text-[11px] font-semibold text-rose-300 hover:text-white px-2 py-1 rounded-lg bg-rose-950/70 shrink-0 cursor-pointer"
+              >
+                Hide
+              </button>
+            </div>
+            <iframe
+              ref={musicIframeRef}
+              width="288"
+              height="162"
+              src="https://www.youtube.com/embed/NQp3cbSkqbo?autoplay=1&start=61&enablejsapi=1&loop=1&playlist=NQp3cbSkqbo"
+              title="Tumi - Level Five"
+              allow="autoplay; encrypted-media"
+              className="w-full aspect-video border-0"
+            />
+          </div>
+        </div>
+      )}
+    </>
   );
 }
