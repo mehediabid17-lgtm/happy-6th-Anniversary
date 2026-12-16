@@ -9,9 +9,10 @@ import {
   PartyPopper,
   Download,
   Mail,
-  Lock
+  Lock,
+  Share2,
+  X
 } from 'lucide-react';
-import { toPng } from 'html-to-image';
 
 interface QuizQuestion {
   id: number;
@@ -98,9 +99,10 @@ export default function App() {
   ]);
   const [activeEnvelope, setActiveEnvelope] = useState<LoveEnvelope | null>(null);
 
-  // Certificate reference for image download
+  // Certificate reference for image download & mobile preview/share modal
   const certificateRef = useRef<HTMLDivElement>(null);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
+  const [certificatePreview, setCertificatePreview] = useState<{ url: string; file: File } | null>(null);
 
   const quizQuestions: QuizQuestion[] = [
     {
@@ -201,11 +203,14 @@ export default function App() {
       try {
         player.unMute();
         player.setVolume(100);
-        const currentTime = typeof player.getCurrentTime === 'function' ? player.getCurrentTime() : 61;
-        if (forceSeek || (!hasStartedAt0101Ref.current && currentTime < 59)) {
-          player.seekTo(61, true);
-        }
+        // Play first inside user gesture so mobile iOS/Android keeps gesture activation intact
         player.playVideo();
+        if (forceSeek && playerStateRef.current === 1) {
+          const currentTime = typeof player.getCurrentTime === 'function' ? player.getCurrentTime() : 61;
+          if (!hasStartedAt0101Ref.current && currentTime < 59) {
+            player.seekTo(61, true);
+          }
+        }
         setIsPlayingMusic(true);
         return;
       } catch {
@@ -215,10 +220,10 @@ export default function App() {
 
     sendYouTubeCommand('unMute');
     sendYouTubeCommand('setVolume', [100]);
+    sendYouTubeCommand('playVideo');
     if (forceSeek) {
       sendYouTubeCommand('seekTo', [61, true]);
     }
-    sendYouTubeCommand('playVideo');
     setIsPlayingMusic(true);
   };
 
@@ -348,7 +353,7 @@ export default function App() {
     return () => window.removeEventListener('message', handleYouTubeMessage);
   }, []);
 
-  // Unlock browser audio context on any interaction (even during countdown) and auto-start at 01:01 if needed
+  // Unlock browser audio context on any tap/click/key and auto-start at 01:01 if not yet playing
   useEffect(() => {
     const handleGesture = () => {
       try {
@@ -371,15 +376,15 @@ export default function App() {
         !musicActuallyPlayingRef.current &&
         playerStateRef.current !== 3
       ) {
-        startMusicFrom0101(!hasStartedAt0101Ref.current);
+        startMusicFrom0101(false, true);
       }
     };
 
-    window.addEventListener('pointerdown', handleGesture, { capture: true, passive: true });
-    window.addEventListener('keydown', handleGesture, { capture: true, passive: true });
+    window.addEventListener('click', handleGesture, { passive: true });
+    window.addEventListener('keydown', handleGesture, { passive: true });
     return () => {
-      window.removeEventListener('pointerdown', handleGesture, { capture: true });
-      window.removeEventListener('keydown', handleGesture, { capture: true });
+      window.removeEventListener('click', handleGesture);
+      window.removeEventListener('keydown', handleGesture);
     };
   }, []);
 
@@ -425,8 +430,9 @@ export default function App() {
   const handleLoginSuccess = () => {
     setIsLoggedIn(true);
     setShowAnniversaryPopup(true);
-    if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current && playerStateRef.current !== 3) {
-      startMusicFrom0101(!hasStartedAt0101Ref.current);
+    if (!userPausedMusicRef.current) {
+      registerYouTubeListener();
+      startMusicFrom0101(false, true);
     }
   };
 
@@ -485,6 +491,9 @@ export default function App() {
 
   const handleBlowPopupCandle = () => {
     if (popupCandleBlown || isBlowingCandle) return;
+    if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current && playerStateRef.current !== 3) {
+      startMusicFrom0101(false, true);
+    }
     setIsBlowingCandle(true);
 
     candleTimerRef.current = window.setTimeout(() => {
@@ -502,24 +511,257 @@ export default function App() {
     }, 1550);
   };
 
+  useEffect(() => {
+    return () => {
+      if (certificatePreview?.url) {
+        URL.revokeObjectURL(certificatePreview.url);
+      }
+    };
+  }, [certificatePreview]);
+
+  const renderCertificateCanvasBlob = async (): Promise<Blob> => {
+    if (document.fonts?.ready) {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise<void>(resolve => window.setTimeout(resolve, 400)),
+      ]);
+    }
+
+    const canvas = document.createElement('canvas');
+    const w = 1600;
+    const h = 1120;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable');
+
+    // Rich dark rose background gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+    bgGrad.addColorStop(0, '#1c0810');
+    bgGrad.addColorStop(0.5, '#140509');
+    bgGrad.addColorStop(1, '#1c0810');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle ambient rose glow
+    const glow = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, 680);
+    glow.addColorStop(0, 'rgba(225, 29, 72, 0.16)');
+    glow.addColorStop(1, 'rgba(225, 29, 72, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+
+    // Outer rounded frame border
+    const drawRoundedRect = (x: number, y: number, rw: number, rh: number, r: number) => {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + rw - r, y);
+      ctx.quadraticCurveTo(x + rw, y, x + rw, y + r);
+      ctx.lineTo(x + rw, y + rh - r);
+      ctx.quadraticCurveTo(x + rw, y + rh, x + rw - r, y + rh);
+      ctx.lineTo(x + r, y + rh);
+      ctx.quadraticCurveTo(x, y + rh, x, y + rh - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    };
+
+    ctx.strokeStyle = 'rgba(225, 29, 72, 0.5)';
+    ctx.lineWidth = 4;
+    drawRoundedRect(36, 36, w - 72, h - 72, 42);
+    ctx.stroke();
+
+    // Corner brackets
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+    ctx.lineWidth = 4;
+    const m = 84;
+    const arm = 76;
+    const corners: [number, number, number, number][] = [
+      [m, m, 1, 1],
+      [w - m, m, -1, 1],
+      [m, h - m, 1, -1],
+      [w - m, h - m, -1, -1],
+    ];
+    corners.forEach(([cx, cy, dx, dy]) => {
+      ctx.beginPath();
+      ctx.moveTo(cx + dx * arm, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + dy * arm);
+      ctx.stroke();
+    });
+
+    // Top Award Rosette Circle
+    ctx.fillStyle = 'rgba(225, 29, 72, 0.22)';
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(w / 2, 178, 56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Award medal vector inside circle
+    ctx.strokeStyle = '#fb7185';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(w / 2, 168, 22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(w / 2 - 12, 188);
+    ctx.lineTo(w / 2 - 17, 212);
+    ctx.lineTo(w / 2, 203);
+    ctx.lineTo(w / 2 + 17, 212);
+    ctx.lineTo(w / 2 + 12, 188);
+    ctx.stroke();
+
+    // Title
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fda4af';
+    ctx.font = 'bold 58px "Playfair Display", Georgia, serif';
+    ctx.fillText('Certificate of 6th Anniversary', w / 2, 298);
+
+    // Subtitle
+    ctx.fillStyle = '#fb7185';
+    ctx.font = '600 21px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('ISSUED WITH INFINITE LOVE AND DEVOTION', w / 2, 346);
+
+    // Top horizontal rule
+    ctx.strokeStyle = 'rgba(136, 19, 55, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(210, 405);
+    ctx.lineTo(w - 210, 405);
+    ctx.stroke();
+
+    // Body line 1
+    ctx.fillStyle = 'rgba(254, 205, 211, 0.85)';
+    ctx.font = '400 28px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('This certifies that on this special day of 18/12/2026, we celebrate', w / 2, 476);
+
+    // Couple Name Hero: Era & Abid
+    ctx.font = '800 84px "Playfair Display", Georgia, serif';
+    const eraWidth = ctx.measureText('Era ').width;
+    const ampWidth = ctx.measureText('&').width;
+    const abidWidth = ctx.measureText(' Abid').width;
+    const totalCoupleW = eraWidth + ampWidth + abidWidth;
+    const startX = w / 2 - totalCoupleW / 2;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('Era ', startX, 584);
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillText('&', startX + eraWidth, 584);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(' Abid', startX + eraWidth + ampWidth, 584);
+
+    // Body lines 2 & 3
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(254, 205, 211, 0.88)';
+    ctx.font = '400 28px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Having successfully completed 6 glorious years of partnership,', w / 2, 666);
+    ctx.fillText('laughter, shared dreams, and unconditional love.', w / 2, 710);
+
+    // Bottom horizontal rule
+    ctx.strokeStyle = 'rgba(136, 19, 55, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(210, 778);
+    ctx.lineTo(w - 210, 778);
+    ctx.stroke();
+
+    // Signature Row: Abid | Heart | Era
+    ctx.fillStyle = '#fda4af';
+    ctx.font = 'italic 42px "Playfair Display", Georgia, serif';
+    ctx.fillText('Abid', 440, 892);
+    ctx.fillText('Era', w - 440, 892);
+
+    ctx.fillStyle = '#fb7185';
+    ctx.font = '600 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('LOVING HUSBAND', 440, 938);
+    ctx.fillText('BELOVED WIFE', w - 440, 938);
+
+    // Center heart medallion
+    ctx.fillStyle = 'rgba(225, 29, 72, 0.32)';
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(w / 2, 896, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Draw crisp heart in center
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    const hx = w / 2;
+    const hy = 886;
+    ctx.moveTo(hx, hy + 24);
+    ctx.bezierCurveTo(hx - 28, hy + 6, hx - 26, hy - 18, hx - 11, hy - 18);
+    ctx.bezierCurveTo(hx - 3, hy - 18, hx, hy - 10, hx, hy - 7);
+    ctx.bezierCurveTo(hx, hy - 10, hx + 3, hy - 18, hx + 11, hy - 18);
+    ctx.bezierCurveTo(hx + 26, hy - 18, hx + 28, hy + 6, hx, hy + 24);
+    ctx.fill();
+
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        blob => (blob ? resolve(blob) : reject(new Error('Failed to create PNG blob'))),
+        'image/png',
+        1.0
+      );
+    });
+  };
+
   const handleDownloadCertificate = async () => {
-    if (!certificateRef.current) return;
     try {
       setIsDownloading(true);
-      let dataUrl: string;
-      try {
-        dataUrl = await toPng(certificateRef.current, { cacheBust: true, quality: 0.95, pixelRatio: 2 });
-      } catch {
-        dataUrl = await toPng(certificateRef.current, { quality: 0.95, pixelRatio: 2, skipFonts: true });
+      const blob = await renderCertificateCanvasBlob();
+      const file =
+        typeof File === 'function'
+          ? new File([blob], 'Era_and_Abid_6th_Anniversary_Certificate.png', { type: 'image/png' })
+          : (blob as unknown as File);
+      const blobUrl = URL.createObjectURL(blob);
+
+      if (certificatePreview?.url) {
+        URL.revokeObjectURL(certificatePreview.url);
       }
+
+      const isMobileOrTouch =
+        typeof window !== 'undefined' &&
+        (window.matchMedia?.('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
+
+      // Trigger direct browser download
       const link = document.createElement('a');
+      link.href = blobUrl;
       link.download = 'Era_and_Abid_6th_Anniversary_Certificate.png';
-      link.href = dataUrl;
+      link.style.display = 'none';
+      document.body.appendChild(link);
       link.click();
+      document.body.removeChild(link);
+
+      if (isMobileOrTouch) {
+        setCertificatePreview({ url: blobUrl, file });
+      } else {
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+      }
     } catch (err) {
-      console.error('Failed to download certificate image:', err);
+      console.error('Failed to generate certificate image:', err);
     } finally {
       setIsDownloading(false);
+    }
+  };
+
+  const handleShareCertificate = async () => {
+    if (!certificatePreview) return;
+    const nav = navigator as Navigator & {
+      canShare?: (data: { files?: File[] }) => boolean;
+      share?: (data: { files?: File[]; title?: string; text?: string }) => Promise<void>;
+    };
+    if (nav.share && (!nav.canShare || nav.canShare({ files: [certificatePreview.file] }))) {
+      try {
+        await nav.share({
+          files: [certificatePreview.file],
+          title: "Era & Abid's 6th Anniversary Certificate",
+          text: "Our 6th Anniversary Certificate (18/12/2026) ❤️",
+        });
+      } catch {
+        // User cancelled share sheet
+      }
     }
   };
 
@@ -566,7 +808,7 @@ export default function App() {
       const entryProgressPct = ((10 - entryCountdown) / 10) * 100;
 
       return (
-      <div className="h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden font-sans">
+      <div className="min-h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-3 sm:p-6 relative overflow-x-hidden overflow-y-auto font-sans">
         {/* Continuous Emoji Throwing Background Animation */}
         <div className="fixed inset-0 overflow-hidden pointer-events-none z-[5]">
           {celebrationEmojis.map(item => (
@@ -582,7 +824,7 @@ export default function App() {
 
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(95vw,750px)] h-[min(95vw,750px)] bg-gradient-to-tr from-rose-600/30 via-pink-600/20 to-transparent rounded-full blur-3xl pointer-events-none animate-pulse-glow" />
 
-        <div className="relative z-10 max-w-md w-full mx-auto bg-gradient-to-tr from-rose-950/90 via-[#1a070f]/95 to-rose-950/90 border-2 border-rose-500/50 rounded-3xl p-6 sm:p-9 text-center shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] backdrop-blur-md space-y-5 sm:space-y-6 animate-in fade-in zoom-in-95 duration-500">
+        <div className="relative z-10 max-w-md w-full mx-auto bg-gradient-to-tr from-rose-950/90 via-[#1a070f]/95 to-rose-950/90 border-2 border-rose-500/50 rounded-3xl p-5 sm:p-9 text-center shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] backdrop-blur-md space-y-4 sm:space-y-6 animate-in fade-in zoom-in-95 duration-500">
           <div className="space-y-2">
             <span className="inline-block px-3.5 sm:px-4 py-1 rounded-full bg-rose-900/40 border border-rose-700/40 text-rose-300 text-[11px] sm:text-xs font-semibold uppercase tracking-wider">
               18 / 12 / 2026 · 6th Anniversary
@@ -596,8 +838,8 @@ export default function App() {
           </div>
 
           {/* Centered Countdown Circle */}
-          <div className="py-2 flex items-center justify-center">
-            <div className="relative w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-gradient-to-tr from-rose-700/40 via-rose-500/30 to-pink-500/30 border-4 border-rose-400/70 shadow-[0_0_45px_rgba(244,63,94,0.6)] flex flex-col items-center justify-center">
+          <div className="py-1 sm:py-2 flex items-center justify-center">
+            <div className="relative w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-gradient-to-tr from-rose-700/40 via-rose-500/30 to-pink-500/30 border-4 border-rose-400/70 shadow-[0_0_45px_rgba(244,63,94,0.6)] flex flex-col items-center justify-center">
               <span className="absolute inset-0 rounded-full border-2 border-rose-300/50 animate-ping opacity-35 pointer-events-none" />
               <span className="text-4xl sm:text-5xl font-playfair font-extrabold text-white tabular-nums leading-none">
                 {entryCountdown}
@@ -626,7 +868,7 @@ export default function App() {
 
     if (!isLoggedIn) {
       return (
-      <div className="h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden font-sans">
+      <div className="min-h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-3 sm:p-6 relative overflow-x-hidden overflow-y-auto font-sans">
         {/* Continuous Emoji Throwing Background Animation */}
         <div className="fixed inset-0 overflow-hidden pointer-events-none z-[5]">
           {celebrationEmojis.map(item => (
@@ -642,7 +884,7 @@ export default function App() {
 
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(95vw,750px)] h-[min(95vw,750px)] bg-gradient-to-tr from-rose-600/30 via-pink-600/20 to-transparent rounded-full blur-3xl pointer-events-none animate-pulse-glow" />
 
-        <div className="relative z-10 max-w-lg w-full mx-auto space-y-4 sm:space-y-6 animate-in fade-in zoom-in-95 duration-500">
+        <div className="relative z-10 max-w-lg w-full mx-auto space-y-3 sm:space-y-6 animate-in fade-in zoom-in-95 duration-500">
           <div className="text-center space-y-1.5 sm:space-y-2 px-2">
             <span className="inline-block px-3.5 sm:px-4 py-1 rounded-full bg-rose-900/40 border border-rose-700/40 text-rose-300 text-[11px] sm:text-xs font-semibold uppercase tracking-wider">
               18 / 12 / 2026 · 6th Anniversary
@@ -653,7 +895,7 @@ export default function App() {
           </div>
 
           {/* Sealed Love Envelope */}
-          <div className="relative w-full min-h-[280px] sm:min-h-[350px] max-h-[65dvh] rounded-3xl bg-gradient-to-br from-[#2a0915] via-[#1c060e] to-[#2e0b18] border-2 border-rose-500/50 shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] overflow-hidden grid grid-rows-[auto_1fr_auto] items-center justify-items-center gap-3 sm:gap-4 p-5 sm:p-8">
+          <div className="relative w-full min-h-[250px] sm:min-h-[350px] rounded-3xl bg-gradient-to-br from-[#2a0915] via-[#1c060e] to-[#2e0b18] border-2 border-rose-500/50 shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] overflow-hidden grid grid-rows-[auto_1fr_auto] items-center justify-items-center gap-3 sm:gap-4 p-4 sm:p-8">
             {/* Envelope Flap & Fold Geometry */}
             <svg
               viewBox="0 0 400 300"
@@ -752,15 +994,15 @@ export default function App() {
             ))}
           </div>
 
-          <div className="bg-gradient-to-tr from-rose-950 via-[#220a13] to-rose-950 border-2 border-rose-500/60 rounded-3xl p-5 sm:p-8 md:p-10 text-center shadow-2xl max-w-lg w-full max-h-[94dvh] overflow-y-auto space-y-4 sm:space-y-5 relative z-20 animate-in zoom-in-95 duration-500">
+          <div className="bg-gradient-to-tr from-rose-950 via-[#220a13] to-rose-950 border-2 border-rose-500/60 rounded-3xl p-4 sm:p-8 md:p-10 text-center shadow-2xl max-w-lg w-full max-h-[94dvh] overflow-x-hidden overflow-y-auto space-y-3 sm:space-y-5 relative z-20 animate-in zoom-in-95 duration-500">
             <div className="absolute -top-20 -right-20 w-60 h-60 bg-rose-500/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
             <div className="absolute -bottom-20 -left-20 w-60 h-60 bg-pink-500/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
 
-            <div className="space-y-2 relative z-10">
-              <span className="inline-block text-[11px] sm:text-xs uppercase tracking-widest text-rose-400 font-bold px-3.5 sm:px-4 py-1.5 rounded-full bg-rose-900/40 border border-rose-700/40">
+            <div className="space-y-1.5 sm:space-y-2 relative z-10">
+              <span className="inline-block text-[10px] sm:text-xs uppercase tracking-widest text-rose-400 font-bold px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-rose-900/40 border border-rose-700/40">
                 18 / 12 / 2026 · 6th Anniversary
               </span>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-playfair font-extrabold text-white leading-tight">
+              <h2 className="text-xl sm:text-3xl md:text-4xl font-playfair font-extrabold text-white leading-tight">
                 Happy Anniversary, Era! 🎉
               </h2>
               <p className="text-xs sm:text-sm text-rose-200/80 italic">
@@ -769,9 +1011,9 @@ export default function App() {
             </div>
 
             {!popupCandleBlown ? (
-              <div className="py-3 sm:py-4 flex flex-col items-center justify-center space-y-5 relative z-10">
+              <div className="py-1 sm:py-4 flex flex-col items-center justify-center space-y-3.5 sm:space-y-5 relative z-10">
                 {/* Realistic Candle, Flame, Smoke & Two-Tier Decorated Anniversary Cake */}
-                <div className="relative pt-10 flex flex-col items-center cursor-pointer group select-none" onClick={handleBlowPopupCandle}>
+                <div className="relative pt-8 sm:pt-10 flex flex-col items-center cursor-pointer group select-none" onClick={handleBlowPopupCandle}>
                   {/* Wind Gust Launching Upward From Blow Button Toward Flame */}
                   {isBlowingCandle && (
                     <div className="absolute inset-x-0 -top-6 bottom-0 pointer-events-none z-30 flex items-start justify-center overflow-visible">
@@ -1037,7 +1279,7 @@ export default function App() {
 
           <div className="relative z-20 flex flex-col items-center text-center gap-3 px-2 animate-congrats-text">
             <div className="w-20 sm:w-28 h-[2px] bg-gradient-to-r from-transparent via-rose-400 to-transparent opacity-80" />
-            <h2 className="text-[clamp(2rem,9vw,4.5rem)] whitespace-nowrap font-playfair font-extrabold italic tracking-wide bg-gradient-to-r from-rose-200 via-white to-pink-300 bg-clip-text text-transparent drop-shadow-[0_0_28px_rgba(244,63,94,0.75)] leading-tight py-1">
+            <h2 className="text-[clamp(1.85rem,8.5vw,4.5rem)] whitespace-nowrap font-playfair font-extrabold italic tracking-wide bg-gradient-to-r from-rose-200 via-white to-pink-300 bg-clip-text text-transparent drop-shadow-[0_0_28px_rgba(244,63,94,0.75)] leading-tight py-1 px-3 sm:px-4">
               Congratulations
             </h2>
             <div className="w-20 sm:w-28 h-[2px] bg-gradient-to-r from-transparent via-rose-400 to-transparent opacity-80" />
@@ -1049,21 +1291,21 @@ export default function App() {
 
       {/* Top Header Navigation */}
       <header className="sticky top-0 z-40 w-full backdrop-blur-md bg-[#0d0407]/85 border-b border-rose-900/30">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 sm:gap-6">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-rose-600 to-pink-500 flex items-center justify-center shadow-lg shadow-rose-900/40 text-white font-playfair font-bold text-sm sm:text-lg animate-pulse shrink-0">
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-6">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-rose-600 to-pink-500 flex items-center justify-center shadow-lg shadow-rose-900/40 text-white font-playfair font-bold text-xs sm:text-lg animate-pulse shrink-0">
               E&A
             </div>
             <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-playfair font-bold tracking-tight text-white flex items-center gap-1.5 truncate">
+              <h1 className="text-sm sm:text-lg font-playfair font-bold tracking-tight text-white flex items-center gap-1 sm:gap-1.5 truncate">
                 <span className="truncate">Era & Abid</span>
                 <Heart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500 fill-rose-500 animate-pulse shrink-0" />
               </h1>
-              <p className="text-[11px] sm:text-xs text-rose-300/70 truncate">6th Anniversary · 18/12/2026</p>
+              <p className="text-[10px] sm:text-xs text-rose-300/70 truncate">6th Anniversary · 18/12/2026</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <button 
               onClick={toggleMusic}
               title={isPlayingMusic ? "Pause Tumi - Level Five" : "Play Tumi - Level Five"}
@@ -1075,10 +1317,11 @@ export default function App() {
 
             <button 
               onClick={(e) => triggerHeartBurst(e)}
-              className="px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold text-white bg-gradient-to-r from-rose-600 to-pink-600 rounded-xl shadow-lg shadow-rose-900/40 hover:brightness-115 active:scale-95 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold text-white bg-gradient-to-r from-rose-600 to-pink-600 rounded-xl shadow-lg shadow-rose-900/40 hover:brightness-115 active:scale-95 transition-all whitespace-nowrap shrink-0 flex items-center gap-1 sm:gap-1.5 cursor-pointer"
             >
               <Heart className="w-3.5 h-3.5 fill-white shrink-0" />
-              <span>Throw Hearts ❤️</span>
+              <span className="hidden sm:inline">Throw Hearts ❤️</span>
+              <span className="sm:hidden">Hearts ❤️</span>
             </button>
           </div>
         </div>
@@ -1222,26 +1465,26 @@ export default function App() {
 
               <div 
                 ref={certificateRef}
-                className="bg-gradient-to-b from-[#1c0810] via-[#140509] to-[#1c0810] border-2 border-rose-600/40 rounded-3xl p-6 sm:p-8 md:p-12 shadow-2xl relative overflow-hidden text-center space-y-6 sm:space-y-8"
+                className="bg-gradient-to-b from-[#1c0810] via-[#140509] to-[#1c0810] border-2 border-rose-600/40 rounded-3xl p-5 sm:p-8 md:p-12 shadow-2xl relative overflow-hidden text-center space-y-5 sm:space-y-8"
               >
-                <div className="absolute top-3 left-3 sm:top-4 sm:left-4 w-10 h-10 sm:w-16 sm:h-16 border-t-2 border-l-2 border-rose-500/40 pointer-events-none" />
-                <div className="absolute top-3 right-3 sm:top-4 sm:right-4 w-10 h-10 sm:w-16 sm:h-16 border-t-2 border-r-2 border-rose-500/40 pointer-events-none" />
-                <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 w-10 h-10 sm:w-16 sm:h-16 border-b-2 border-l-2 border-rose-500/40 pointer-events-none" />
-                <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 w-10 h-10 sm:w-16 sm:h-16 border-b-2 border-r-2 border-rose-500/40 pointer-events-none" />
+                <div className="absolute top-3 left-3 sm:top-4 sm:left-4 w-8 h-8 sm:w-16 sm:h-16 border-t-2 border-l-2 border-rose-500/40 pointer-events-none" />
+                <div className="absolute top-3 right-3 sm:top-4 sm:right-4 w-8 h-8 sm:w-16 sm:h-16 border-t-2 border-r-2 border-rose-500/40 pointer-events-none" />
+                <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 w-8 h-8 sm:w-16 sm:h-16 border-b-2 border-l-2 border-rose-500/40 pointer-events-none" />
+                <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 w-8 h-8 sm:w-16 sm:h-16 border-b-2 border-r-2 border-rose-500/40 pointer-events-none" />
 
-                <div className="space-y-2.5 sm:space-y-3 pt-2">
-                  <div className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-rose-600/20 border border-rose-500/40 text-rose-400 mb-1 sm:mb-2 animate-bounce">
-                    <Award className="w-7 h-7 sm:w-8 sm:h-8" />
+                <div className="space-y-2 sm:space-y-3 pt-2">
+                  <div className="inline-flex items-center justify-center w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-rose-600/20 border border-rose-500/40 text-rose-400 mb-1 sm:mb-2 animate-bounce">
+                    <Award className="w-6 h-6 sm:w-8 sm:h-8" />
                   </div>
-                  <h3 className="text-xl sm:text-2xl md:text-3xl font-playfair font-bold text-rose-300">Certificate of 6th Anniversary</h3>
-                  <p className="text-[11px] sm:text-xs uppercase tracking-widest text-rose-400 font-semibold">Issued with infinite love and devotion</p>
+                  <h3 className="text-lg sm:text-2xl md:text-3xl font-playfair font-bold text-rose-300 leading-snug px-2">Certificate of 6th Anniversary</h3>
+                  <p className="text-[10px] sm:text-xs uppercase tracking-widest text-rose-400 font-semibold">Issued with infinite love and devotion</p>
                 </div>
 
-                <div className="py-5 sm:py-6 border-y border-rose-900/50 space-y-3.5 sm:space-y-4 max-w-xl mx-auto">
+                <div className="py-4 sm:py-6 border-y border-rose-900/50 space-y-3 sm:space-y-4 max-w-xl mx-auto">
                   <p className="text-xs sm:text-sm text-rose-200/80 leading-relaxed">
                     This certifies that on this special day of <span className="text-white font-bold">18/12/2026</span>, we celebrate
                   </p>
-                  <div className="text-3xl md:text-4xl font-playfair font-extrabold text-white">
+                  <div className="text-2xl sm:text-3xl md:text-4xl font-playfair font-extrabold text-white">
                     Era <span className="text-rose-500">&</span> Abid
                   </div>
                   <p className="text-xs sm:text-sm text-rose-200/80 leading-relaxed">
@@ -1249,17 +1492,17 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 items-center gap-5 sm:gap-6 pt-2 sm:pt-4 max-w-lg mx-auto">
+                <div className="grid grid-cols-3 items-center gap-2 sm:gap-6 pt-1 sm:pt-4 max-w-lg mx-auto">
                   <div className="text-center">
-                    <p className="font-playfair text-xl text-rose-300 italic mb-1">Abid</p>
-                    <p className="text-xs text-rose-400 uppercase tracking-widest">Loving Husband</p>
+                    <p className="font-playfair text-base sm:text-xl text-rose-300 italic mb-0.5 sm:mb-1">Abid</p>
+                    <p className="text-[9px] sm:text-xs text-rose-400 uppercase tracking-wider sm:tracking-widest">Loving Husband</p>
                   </div>
-                  <div className="w-12 h-12 rounded-full bg-rose-600/30 flex items-center justify-center text-rose-300 border border-rose-500/40 animate-pulse justify-self-center">
-                    <Heart className="w-6 h-6 fill-rose-500" />
+                  <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-rose-600/30 flex items-center justify-center text-rose-300 border border-rose-500/40 animate-pulse justify-self-center">
+                    <Heart className="w-4 h-4 sm:w-6 sm:h-6 fill-rose-500" />
                   </div>
                   <div className="text-center">
-                    <p className="font-playfair text-xl text-rose-300 italic mb-1">Era</p>
-                    <p className="text-xs text-rose-400 uppercase tracking-widest">Beloved Wife</p>
+                    <p className="font-playfair text-base sm:text-xl text-rose-300 italic mb-0.5 sm:mb-1">Era</p>
+                    <p className="text-[9px] sm:text-xs text-rose-400 uppercase tracking-wider sm:tracking-widest">Beloved Wife</p>
                   </div>
                 </div>
               </div>
@@ -1271,9 +1514,60 @@ export default function App() {
                   className="w-full sm:w-auto justify-center px-6 sm:px-8 py-3.5 sm:py-4 rounded-xl font-bold bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-2xl hover:brightness-110 active:scale-95 transition-all flex items-center gap-2.5 disabled:opacity-50 cursor-pointer text-sm sm:text-base"
                 >
                   <Download className="w-5 h-5 shrink-0" />
-                  <span>{isDownloading ? "Generating Image..." : "Download Certificate as Image 📥"}</span>
+                  <span>{isDownloading ? "Preparing Certificate..." : "Download Certificate as Image 📥"}</span>
                 </button>
               </div>
+
+              {certificatePreview && (
+                <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+                  <div className="bg-[#18080e] border border-rose-600/50 rounded-3xl p-4 sm:p-6 max-w-lg w-full max-h-[92dvh] overflow-y-auto shadow-2xl space-y-4 text-center animate-in zoom-in-95 duration-300">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-base sm:text-lg font-playfair font-bold text-white">Your Certificate Image 💝</h4>
+                      <button
+                        type="button"
+                        onClick={() => setCertificatePreview(null)}
+                        aria-label="Close Certificate Preview"
+                        className="p-1.5 rounded-lg bg-rose-950/70 text-rose-300 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="rounded-2xl overflow-hidden border border-rose-800/60 bg-[#140509]">
+                      <img
+                        src={certificatePreview.url}
+                        alt="Era and Abid 6th Anniversary Certificate"
+                        className="w-full h-auto block select-auto"
+                      />
+                    </div>
+
+                    <p className="text-[11px] sm:text-xs text-rose-200/80 leading-relaxed">
+                      On phone, tap <span className="font-semibold text-white">Save / Share</span> below or press &amp; hold the image to save it directly to your Photos.
+                    </p>
+
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                      {'share' in navigator && (
+                        <button
+                          type="button"
+                          onClick={handleShareCertificate}
+                          className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold text-xs tracking-wider uppercase shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <Share2 className="w-4 h-4 shrink-0" />
+                          <span>Save / Share to Phone</span>
+                        </button>
+                      )}
+                      <a
+                        href={certificatePreview.url}
+                        download="Era_and_Abid_6th_Anniversary_Certificate.png"
+                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-950/80 border border-rose-700/60 text-rose-100 font-semibold text-xs tracking-wider uppercase flex items-center justify-center gap-2"
+                      >
+                        <Download className="w-4 h-4 shrink-0" />
+                        <span>Download PNG</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* 2. A SPECIAL MESSAGE FOR MY QUEEN, ERA */}
@@ -1371,9 +1665,9 @@ export default function App() {
       {/* Level Five - Tumi (Preloaded during countdown; starts right after 10s countdown from 01:01 / 61s, player auto-hidden) */}
       <div
         aria-hidden={!showMiniPlayer}
-        className={showMiniPlayer ? 'fixed bottom-4 right-4 z-40' : 'fixed bottom-0 right-0 w-[288px] h-[162px] opacity-[0.02] pointer-events-none z-0 overflow-hidden'}
+        className={showMiniPlayer ? 'fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-40' : 'fixed bottom-0 right-0 w-[240px] h-[135px] opacity-[0.02] pointer-events-none z-0 overflow-hidden'}
       >
-        <div className="bg-[#16060c]/95 border border-rose-800/70 rounded-2xl shadow-2xl backdrop-blur-md overflow-hidden w-[calc(100vw-2rem)] sm:w-72">
+        <div className="bg-[#16060c]/95 border border-rose-800/70 rounded-2xl shadow-2xl backdrop-blur-md overflow-hidden w-full sm:w-72">
           <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-rose-900/50">
             <div className="flex items-center gap-2 min-w-0">
               <Music className={`w-3.5 h-3.5 text-rose-400 shrink-0 ${isPlayingMusic ? 'animate-spin' : ''}`} />
@@ -1392,8 +1686,8 @@ export default function App() {
           <iframe
             id="yt-tumi-player"
             ref={musicIframeRef}
-            width="288"
-            height="162"
+            width="240"
+            height="135"
             src={`https://www.youtube.com/embed/NQp3cbSkqbo?autoplay=0&start=61&enablejsapi=1&playsinline=1&loop=1&playlist=NQp3cbSkqbo&rel=0${youtubeOrigin ? `&origin=${youtubeOrigin}` : ''}`}
             title="Tumi - Level Five"
             allow="autoplay; encrypted-media"
