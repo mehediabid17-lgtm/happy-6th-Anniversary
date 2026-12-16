@@ -66,11 +66,10 @@ export default function App() {
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const playerReadyRef = useRef<boolean>(false);
   const hasStartedAt0101Ref = useRef<boolean>(false);
-  const entryCountdownRef = useRef<number>(10);
+  const isLoggedInRef = useRef<boolean>(false);
   const musicActuallyPlayingRef = useRef<boolean>(false);
   const playerStateRef = useRef<number>(-1);
   const lastPlayAttemptRef = useRef<number>(0);
-  const countdownMusicTriggeredRef = useRef<boolean>(false);
   const userPausedMusicRef = useRef<boolean>(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const candleTimerRef = useRef<number | null>(null);
@@ -278,7 +277,7 @@ export default function App() {
           onReady: (event) => {
             ytPlayerRef.current = event.target;
             playerReadyRef.current = true;
-            if (entryCountdownRef.current === 0 && !userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
+            if (isLoggedInRef.current && !userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
               startMusicFrom0101(false, true);
             }
           },
@@ -371,7 +370,7 @@ export default function App() {
       }
 
       if (
-        entryCountdownRef.current === 0 &&
+        isLoggedInRef.current &&
         !userPausedMusicRef.current &&
         !musicActuallyPlayingRef.current &&
         playerStateRef.current !== 3
@@ -390,7 +389,6 @@ export default function App() {
 
   // 10-second entrance countdown tick (pure state decrement)
   useEffect(() => {
-    entryCountdownRef.current = entryCountdown;
     if (entryCountdown <= 0) return;
 
     const entryTimer = window.setInterval(() => {
@@ -400,34 +398,8 @@ export default function App() {
     return () => window.clearInterval(entryTimer);
   }, [entryCountdown > 0]);
 
-  // Start song from 01:01 automatically when the 10-second countdown finishes
-  useEffect(() => {
-    entryCountdownRef.current = entryCountdown;
-    if (entryCountdown !== 0 || countdownMusicTriggeredRef.current) return;
-
-    countdownMusicTriggeredRef.current = true;
-    registerYouTubeListener();
-    startMusicFrom0101(false, true);
-
-    const retry1 = window.setTimeout(() => {
-      if (!userPausedMusicRef.current && !musicActuallyPlayingRef.current && playerStateRef.current !== 3) {
-        startMusicFrom0101(false, true);
-      }
-    }, 900);
-
-    const verifyTimer = window.setTimeout(() => {
-      if (!musicActuallyPlayingRef.current && playerStateRef.current !== 3) {
-        setIsPlayingMusic(false);
-      }
-    }, 2600);
-
-    return () => {
-      window.clearTimeout(retry1);
-      window.clearTimeout(verifyTimer);
-    };
-  }, [entryCountdown]);
-
   const handleLoginSuccess = () => {
+    isLoggedInRef.current = true;
     setIsLoggedIn(true);
     setShowAnniversaryPopup(true);
     if (!userPausedMusicRef.current) {
@@ -1693,8 +1665,8 @@ export default function App() {
             allow="autoplay; encrypted-media"
             onLoad={() => {
               registerYouTubeListener();
-              if (entryCountdownRef.current === 0 && !userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
-                startMusicFrom0101(false);
+              if (isLoggedInRef.current && !userPausedMusicRef.current && !musicActuallyPlayingRef.current) {
+                startMusicFrom0101(false, true);
               }
             }}
             className="w-full aspect-video border-0"
