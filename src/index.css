@@ -39,21 +39,30 @@
 
 @keyframes floatHeartBurst {
   0% {
-    transform: translateY(0px) scale(0.7) rotate(-8deg);
+    transform: translate3d(0, 10vh, 0) scale(0.65) rotate(-10deg);
     opacity: 0;
   }
-  15% {
+  10% {
     opacity: 1;
-    transform: translateY(-16px) scale(1.1) rotate(6deg);
+    transform: translate3d(calc(var(--heart-drift, 0px) * 0.25), -8vh, 0) scale(1.12) rotate(8deg);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translate3d(calc(var(--heart-drift, 0px) * -0.35), -58vh, 0) scale(1.04) rotate(-8deg);
+  }
+  88% {
+    opacity: 0.85;
   }
   100% {
-    transform: translateY(-110px) scale(0.95) rotate(-6deg);
+    transform: translate3d(var(--heart-drift, 0px), -118vh, 0) scale(0.95) rotate(10deg);
     opacity: 0;
   }
 }
 
 .animate-float-heart {
-  animation: floatHeartBurst 2.6s ease-out forwards;
+  opacity: 0;
+  animation: floatHeartBurst var(--heart-duration, 3.4s) cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+  will-change: transform, opacity;
 }
 
 @keyframes pulseGlow {
