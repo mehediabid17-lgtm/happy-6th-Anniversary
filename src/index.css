@@ -57,12 +57,13 @@
 }
 
 @keyframes pulseGlow {
-  0%, 100% { opacity: 0.4; filter: blur(20px); }
-  50% { opacity: 0.8; filter: blur(30px); }
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
 }
 
 .animate-pulse-glow {
-  animation: pulseGlow 5s ease-in-out infinite;
+  animation: pulseGlow 6s ease-in-out infinite;
+  will-change: opacity;
 }
 
 @keyframes enterFadeZoom {
@@ -112,38 +113,39 @@
 
 @keyframes floatUpEmoji {
   0% {
-    transform: translateY(4vh) scale(0.65) rotate(-12deg);
+    transform: translate3d(0, 8vh, 0) scale(0.7) rotate(-10deg);
     opacity: 0;
   }
   12% {
-    opacity: 0.85;
-  }
-  80% {
     opacity: 0.8;
   }
+  85% {
+    opacity: 0.75;
+  }
   100% {
-    transform: translateY(-105vh) scale(1.2) rotate(14deg);
+    transform: translate3d(0, -108vh, 0) scale(1.12) rotate(12deg);
     opacity: 0;
   }
 }
 
 .animate-float-up-emoji {
-  animation: floatUpEmoji 5.5s ease-out forwards;
+  animation: floatUpEmoji var(--emoji-duration, 7.5s) linear infinite;
+  will-change: transform, opacity;
 }
 
 @keyframes fadeSlideUp {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.97);
+    transform: translate3d(0, 14px, 0) scale(0.97);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .animate-fade-slide-up {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeSlideUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes congratsOverlay {
@@ -153,7 +155,7 @@
   10% {
     opacity: 1;
   }
-  90% {
+  88% {
     opacity: 1;
   }
   100% {
@@ -163,33 +165,31 @@
 
 .animate-congrats-overlay {
   animation: congratsOverlay 6.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: opacity;
 }
 
 @keyframes congratsText {
   0% {
     opacity: 0;
-    transform: translateY(22px) scale(0.84);
-    filter: blur(6px);
+    transform: translate3d(0, 22px, 0) scale(0.86);
   }
   12% {
     opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0px);
+    transform: translate3d(0, 0, 0) scale(1);
   }
-  88% {
+  86% {
     opacity: 1;
-    transform: translateY(0) scale(1.04);
-    filter: blur(0px);
+    transform: translate3d(0, 0, 0) scale(1.04);
   }
   100% {
     opacity: 0;
-    transform: translateY(-20px) scale(1.12);
-    filter: blur(8px);
+    transform: translate3d(0, -18px, 0) scale(1.1);
   }
 }
 
 .animate-congrats-text {
   animation: congratsText 6.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
 }
 
 @keyframes flameFlicker {

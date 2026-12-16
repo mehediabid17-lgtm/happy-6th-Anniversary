@@ -57,6 +57,44 @@ declare global {
   }
 }
 
+const FLOATING_EMOJI_ITEMS = [
+  { id: 1, emoji: '❤️', left: 6, size: 22, duration: 7.4, delay: -1.1 },
+  { id: 2, emoji: '💖', left: 14, size: 26, duration: 8.6, delay: -4.2 },
+  { id: 3, emoji: '🌹', left: 22, size: 24, duration: 7.9, delay: -2.6 },
+  { id: 4, emoji: '✨', left: 30, size: 20, duration: 6.8, delay: -5.4 },
+  { id: 5, emoji: '🥰', left: 38, size: 25, duration: 8.2, delay: -0.7 },
+  { id: 6, emoji: '🥂', left: 46, size: 23, duration: 7.5, delay: -3.5 },
+  { id: 7, emoji: '💐', left: 55, size: 26, duration: 8.9, delay: -6.1 },
+  { id: 8, emoji: '💍', left: 63, size: 22, duration: 7.2, delay: -1.9 },
+  { id: 9, emoji: '💞', left: 71, size: 25, duration: 8.4, delay: -4.8 },
+  { id: 10, emoji: '🎉', left: 79, size: 23, duration: 7.6, delay: -2.9 },
+  { id: 11, emoji: '💝', left: 86, size: 24, duration: 8.1, delay: -5.9 },
+  { id: 12, emoji: '✨', left: 93, size: 21, duration: 6.9, delay: -0.3 },
+];
+
+const BackgroundEmojis = React.memo(function BackgroundEmojis({ zClass = 'z-10' }: { zClass?: string }) {
+  return (
+    <div className={`fixed inset-0 overflow-hidden pointer-events-none ${zClass}`}>
+      {FLOATING_EMOJI_ITEMS.map(item => (
+        <div
+          key={item.id}
+          className="absolute bottom-0 pointer-events-none select-none animate-float-up-emoji"
+          style={
+            {
+              left: `${item.left}%`,
+              fontSize: `${item.size}px`,
+              animationDelay: `${item.delay}s`,
+              '--emoji-duration': `${item.duration}s`,
+            } as React.CSSProperties
+          }
+        >
+          {item.emoji}
+        </div>
+      ))}
+    </div>
+  );
+});
+
 export default function App() {
   const [entryCountdown, setEntryCountdown] = useState<number>(10);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
@@ -80,7 +118,6 @@ export default function App() {
   const [isBlowingCandle, setIsBlowingCandle] = useState<boolean>(false);
   const [popupCandleBlown, setPopupCandleBlown] = useState<boolean>(false);
   const [celebrationSecondsLeft, setCelebrationSecondsLeft] = useState<number>(40);
-  const [celebrationEmojis, setCelebrationEmojis] = useState<{ id: number; emoji: string; left: number; size: number }[]>([]);
 
   // Quiz states ("Claim Your Love Certificate")
   const [currentQuizIndex, setCurrentQuizIndex] = useState<number>(0);
@@ -426,33 +463,6 @@ export default function App() {
     }
   }, [showAnniversaryPopup, popupCandleBlown, celebrationSecondsLeft]);
 
-  // Continuous background emoji throwing animation across all screens
-  useEffect(() => {
-    const emojiPool = ['❤️', '💖', '🌹', '✨', '🥰', '🥂', '💐', '💍', '💞', '🎉', '💝'];
-
-    const initialWave = Array.from({ length: 8 }).map((_, idx) => ({
-      id: Date.now() + idx + Math.random(),
-      emoji: emojiPool[Math.floor(Math.random() * emojiPool.length)],
-      left: Math.floor(Math.random() * 90) + 5,
-      size: Math.floor(Math.random() * 18) + 22,
-    }));
-    setCelebrationEmojis(initialWave);
-
-    const emojiInterval = window.setInterval(() => {
-      setCelebrationEmojis(prev => [
-        ...prev.slice(-28),
-        {
-          id: Date.now() + Math.random(),
-          emoji: emojiPool[Math.floor(Math.random() * emojiPool.length)],
-          left: Math.floor(Math.random() * 90) + 5,
-          size: Math.floor(Math.random() * 18) + 22,
-        }
-      ]);
-    }, 420);
-
-    return () => window.clearInterval(emojiInterval);
-  }, []);
-
   useEffect(() => {
     return () => {
       if (candleTimerRef.current !== null) {
@@ -469,14 +479,6 @@ export default function App() {
     setIsBlowingCandle(true);
 
     candleTimerRef.current = window.setTimeout(() => {
-      const emojiPool = ['❤️', '💖', '🌹', '✨', '🥰', '🥂', '💐', '💍', '💞', '🎉', '💝'];
-      const initialBurst = Array.from({ length: 10 }).map((_, idx) => ({
-        id: Date.now() + idx + Math.random(),
-        emoji: emojiPool[Math.floor(Math.random() * emojiPool.length)],
-        left: Math.floor(Math.random() * 90) + 5,
-        size: Math.floor(Math.random() * 20) + 22,
-      }));
-      setCelebrationEmojis(prev => [...prev.slice(-18), ...initialBurst]);
       setCelebrationSecondsLeft(40);
       setIsBlowingCandle(false);
       setPopupCandleBlown(true);
@@ -749,13 +751,20 @@ export default function App() {
   useEffect(() => {
     if (!showCongratsPopup) return;
 
-    const congratsTimer = window.setTimeout(() => {
-      setShowCongratsPopup(false);
+    // Pre-unlock certificate while screen is fully black so fade-out reveals it cleanly without flicker
+    const unlockTimer = window.setTimeout(() => {
       setCertificateUnlocked(true);
       window.scrollTo(0, 0);
+    }, 5500);
+
+    const congratsTimer = window.setTimeout(() => {
+      setShowCongratsPopup(false);
     }, 6200);
 
-    return () => window.clearTimeout(congratsTimer);
+    return () => {
+      window.clearTimeout(unlockTimer);
+      window.clearTimeout(congratsTimer);
+    };
   }, [showCongratsPopup]);
 
   const nextQuizQuestion = () => {
@@ -780,28 +789,18 @@ export default function App() {
       const entryProgressPct = ((10 - entryCountdown) / 10) * 100;
 
       return (
-      <div className="min-h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-3 sm:p-6 relative overflow-x-hidden overflow-y-auto font-sans">
+      <div className="h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-3 sm:p-6 relative z-10 overflow-hidden font-sans">
         {/* Continuous Emoji Throwing Background Animation */}
-        <div className="fixed inset-0 overflow-hidden pointer-events-none z-[5]">
-          {celebrationEmojis.map(item => (
-            <div
-              key={item.id}
-              className="absolute bottom-0 pointer-events-none select-none animate-float-up-emoji"
-              style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
-            >
-              {item.emoji}
-            </div>
-          ))}
-        </div>
+        <BackgroundEmojis zClass="z-[5]" />
 
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(95vw,750px)] h-[min(95vw,750px)] bg-gradient-to-tr from-rose-600/30 via-pink-600/20 to-transparent rounded-full blur-3xl pointer-events-none animate-pulse-glow" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(95vw,750px)] h-[min(95vw,750px)] bg-[radial-gradient(circle,rgba(225,29,72,0.28)_0%,rgba(219,39,119,0.12)_45%,transparent_72%)] rounded-full pointer-events-none animate-pulse-glow" />
 
-        <div className="relative z-10 max-w-md w-full mx-auto bg-gradient-to-tr from-rose-950/90 via-[#1a070f]/95 to-rose-950/90 border-2 border-rose-500/50 rounded-3xl p-5 sm:p-9 text-center shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] backdrop-blur-md space-y-4 sm:space-y-6 animate-in fade-in zoom-in-95 duration-500">
-          <div className="space-y-2">
+        <div className="relative z-10 max-w-md w-full mx-auto max-h-[92dvh] overflow-hidden bg-gradient-to-tr from-rose-950/95 via-[#1a070f] to-rose-950/95 border-2 border-rose-500/50 rounded-3xl p-4 sm:p-9 text-center shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] space-y-3.5 sm:space-y-6 animate-in fade-in zoom-in-95 duration-500">
+          <div className="space-y-1.5 sm:space-y-2">
             <span className="inline-block px-3.5 sm:px-4 py-1 rounded-full bg-rose-900/40 border border-rose-700/40 text-rose-300 text-[11px] sm:text-xs font-semibold uppercase tracking-wider">
               18 / 12 / 2026 · 6th Anniversary
             </span>
-            <h1 className="text-2xl sm:text-3xl font-playfair font-extrabold text-white leading-tight">
+            <h1 className="text-xl sm:text-3xl font-playfair font-extrabold text-white leading-tight">
               A Special Surprise For Era ✨
             </h1>
             <p className="text-xs sm:text-sm text-rose-200/80 italic">
@@ -811,7 +810,7 @@ export default function App() {
 
           {/* Centered Countdown Circle */}
           <div className="py-1 sm:py-2 flex items-center justify-center">
-            <div className="relative w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-gradient-to-tr from-rose-700/40 via-rose-500/30 to-pink-500/30 border-4 border-rose-400/70 shadow-[0_0_45px_rgba(244,63,94,0.6)] flex flex-col items-center justify-center">
+            <div className="relative w-26 h-26 sm:w-36 sm:h-36 rounded-full bg-gradient-to-tr from-rose-700/40 via-rose-500/30 to-pink-500/30 border-4 border-rose-400/70 shadow-[0_0_45px_rgba(244,63,94,0.6)] flex flex-col items-center justify-center">
               <span className="absolute inset-0 rounded-full border-2 border-rose-300/50 animate-ping opacity-35 pointer-events-none" />
               <span className="text-4xl sm:text-5xl font-playfair font-extrabold text-white tabular-nums leading-none">
                 {entryCountdown}
@@ -840,23 +839,13 @@ export default function App() {
 
     if (!isLoggedIn) {
       return (
-      <div className="min-h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-3 sm:p-6 relative overflow-x-hidden overflow-y-auto font-sans">
+      <div className="h-dvh w-full bg-[#0d0407] text-[#fce7f3] flex flex-col items-center justify-center p-3 sm:p-6 relative z-10 overflow-hidden font-sans">
         {/* Continuous Emoji Throwing Background Animation */}
-        <div className="fixed inset-0 overflow-hidden pointer-events-none z-[5]">
-          {celebrationEmojis.map(item => (
-            <div
-              key={item.id}
-              className="absolute bottom-0 pointer-events-none select-none animate-float-up-emoji"
-              style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
-            >
-              {item.emoji}
-            </div>
-          ))}
-        </div>
+        <BackgroundEmojis zClass="z-[5]" />
 
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(95vw,750px)] h-[min(95vw,750px)] bg-gradient-to-tr from-rose-600/30 via-pink-600/20 to-transparent rounded-full blur-3xl pointer-events-none animate-pulse-glow" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(95vw,750px)] h-[min(95vw,750px)] bg-[radial-gradient(circle,rgba(225,29,72,0.28)_0%,rgba(219,39,119,0.12)_45%,transparent_72%)] rounded-full pointer-events-none animate-pulse-glow" />
 
-        <div className="relative z-10 max-w-lg w-full mx-auto space-y-3 sm:space-y-6 animate-in fade-in zoom-in-95 duration-500">
+        <div className="relative z-10 max-w-lg w-full mx-auto max-h-[94dvh] space-y-3 sm:space-y-6 animate-in fade-in zoom-in-95 duration-500">
           <div className="text-center space-y-1.5 sm:space-y-2 px-2">
             <span className="inline-block px-3.5 sm:px-4 py-1 rounded-full bg-rose-900/40 border border-rose-700/40 text-rose-300 text-[11px] sm:text-xs font-semibold uppercase tracking-wider">
               18 / 12 / 2026 · 6th Anniversary
@@ -867,7 +856,7 @@ export default function App() {
           </div>
 
           {/* Sealed Love Envelope */}
-          <div className="relative w-full min-h-[250px] sm:min-h-[350px] rounded-3xl bg-gradient-to-br from-[#2a0915] via-[#1c060e] to-[#2e0b18] border-2 border-rose-500/50 shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] overflow-hidden grid grid-rows-[auto_1fr_auto] items-center justify-items-center gap-3 sm:gap-4 p-4 sm:p-8">
+          <div className="relative w-full min-h-[245px] sm:min-h-[350px] rounded-3xl bg-gradient-to-br from-[#2a0915] via-[#1c060e] to-[#2e0b18] border-2 border-rose-500/50 shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] overflow-hidden grid grid-rows-[auto_1fr_auto] items-center justify-items-center gap-3 sm:gap-4 p-4 sm:p-8">
             {/* Envelope Flap & Fold Geometry */}
             <svg
               viewBox="0 0 400 300"
@@ -935,42 +924,22 @@ export default function App() {
     }
 
     return (
-      <div className={`${showAnniversaryPopup || showCongratsPopup ? 'h-dvh overflow-hidden' : 'min-h-dvh overflow-x-clip'} w-full bg-[#0d0407] text-[#fce7f3] selection:bg-rose-500 selection:text-white relative flex flex-col font-sans`}>
+      <div className={`${showAnniversaryPopup || showCongratsPopup ? 'h-dvh overflow-hidden' : 'min-h-dvh overflow-x-clip'} w-full bg-[#0d0407] text-[#fce7f3] selection:bg-rose-500 selection:text-white relative z-10 flex flex-col font-sans`}>
       
       {/* Continuous Emoji Throwing Background Animation (Behind main content & header) */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-10">
-        {celebrationEmojis.map(item => (
-          <div
-            key={item.id}
-            className="absolute bottom-0 pointer-events-none select-none animate-float-up-emoji"
-            style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
-          >
-            {item.emoji}
-          </div>
-        ))}
-      </div>
+      <BackgroundEmojis zClass="z-10" />
 
       {/* POST-LOGIN ANNIVERSARY WISH POPUP WITH MAKE A WISH, BLOW CANDLE & 40-SECOND CELEBRATION SHOW */}
       {showAnniversaryPopup && (
-        <div className="fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-hidden animate-in fade-in zoom-in duration-500">
+        <div className="fixed inset-0 z-50 bg-[#070204]/95 flex items-center justify-center p-3 sm:p-6 overflow-hidden animate-in fade-in zoom-in duration-500">
           {/* Background Emoji Throwing Animation over dark backdrop, behind the modal card */}
-          <div className="absolute inset-0 overflow-hidden pointer-events-none z-10">
-            {celebrationEmojis.map(item => (
-              <div
-                key={item.id}
-                className="absolute bottom-0 pointer-events-none select-none animate-float-up-emoji"
-                style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
-              >
-                {item.emoji}
-              </div>
-            ))}
-          </div>
+          <BackgroundEmojis zClass="z-10" />
 
-          <div className="bg-gradient-to-tr from-rose-950 via-[#220a13] to-rose-950 border-2 border-rose-500/60 rounded-3xl p-4 sm:p-8 md:p-10 text-center shadow-2xl max-w-lg w-full max-h-[94dvh] overflow-x-hidden overflow-y-auto space-y-3 sm:space-y-5 relative z-20 animate-in zoom-in-95 duration-500">
-            <div className="absolute -top-20 -right-20 w-60 h-60 bg-rose-500/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
-            <div className="absolute -bottom-20 -left-20 w-60 h-60 bg-pink-500/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
+          <div className="bg-gradient-to-tr from-rose-950 via-[#220a13] to-rose-950 border-2 border-rose-500/60 rounded-3xl p-4 sm:p-8 text-center shadow-2xl max-w-lg w-full max-h-[92dvh] overflow-hidden space-y-2.5 sm:space-y-5 relative z-20 animate-in zoom-in-95 duration-500">
+            <div className="absolute -top-20 -right-20 w-60 h-60 bg-[radial-gradient(circle,rgba(244,63,94,0.22)_0%,transparent_70%)] rounded-full pointer-events-none" />
+            <div className="absolute -bottom-20 -left-20 w-60 h-60 bg-[radial-gradient(circle,rgba(236,72,153,0.22)_0%,transparent_70%)] rounded-full pointer-events-none" />
 
-            <div className="space-y-1.5 sm:space-y-2 relative z-10">
+            <div className="space-y-1 sm:space-y-2 relative z-10">
               <span className="inline-block text-[10px] sm:text-xs uppercase tracking-widest text-rose-400 font-bold px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-rose-900/40 border border-rose-700/40">
                 18 / 12 / 2026 · 6th Anniversary
               </span>
@@ -983,9 +952,9 @@ export default function App() {
             </div>
 
             {!popupCandleBlown ? (
-              <div className="py-1 sm:py-4 flex flex-col items-center justify-center space-y-3.5 sm:space-y-5 relative z-10">
+              <div className="py-0.5 sm:py-3 flex flex-col items-center justify-center space-y-2 sm:space-y-4 relative z-10">
                 {/* Realistic Candle, Flame, Smoke & Two-Tier Decorated Anniversary Cake */}
-                <div className="relative pt-8 sm:pt-10 flex flex-col items-center cursor-pointer group select-none" onClick={handleBlowPopupCandle}>
+                <div className="relative pt-7 sm:pt-10 flex flex-col items-center cursor-pointer group select-none scale-[0.86] sm:scale-100 origin-center -my-3 sm:my-0" onClick={handleBlowPopupCandle}>
                   {/* Wind Gust Launching Upward From Blow Button Toward Flame */}
                   {isBlowingCandle && (
                     <div className="absolute inset-x-0 -top-6 bottom-0 pointer-events-none z-30 flex items-start justify-center overflow-visible">
@@ -1036,7 +1005,7 @@ export default function App() {
                   <div className="relative flex flex-col items-center z-20">
                     {/* Ambient Warm Firelight Aura */}
                     <div
-                      className={`absolute -top-8 left-1/2 w-24 h-24 rounded-full bg-amber-400/40 blur-2xl pointer-events-none transition-opacity duration-500 ${
+                      className={`absolute -top-8 left-1/2 w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.45)_0%,transparent_70%)] pointer-events-none transition-opacity duration-500 ${
                         isBlowingCandle ? 'opacity-0' : 'animate-flame-glow'
                       }`}
                     />
@@ -1202,10 +1171,10 @@ export default function App() {
                     <>
                       <div
                         key={msgIdx}
-                        className="bg-rose-950/70 border border-rose-700/60 rounded-2xl p-5 sm:p-6 space-y-3 shadow-inner min-h-[140px] sm:min-h-[155px] flex flex-col items-center justify-center animate-fade-slide-up"
+                        className="bg-rose-950/70 border border-rose-700/60 rounded-2xl p-4 sm:p-6 space-y-2.5 sm:space-y-3 shadow-inner h-[156px] sm:h-[176px] overflow-hidden flex flex-col items-center justify-center animate-fade-slide-up"
                       >
-                        <div className="text-3xl sm:text-4xl animate-bounce">{currentMsg.emoji}</div>
-                        <p className="font-playfair text-base sm:text-lg md:text-xl text-rose-100 italic leading-relaxed text-center">
+                        <div className="text-2xl sm:text-4xl animate-bounce shrink-0">{currentMsg.emoji}</div>
+                        <p className="font-playfair text-sm sm:text-lg md:text-xl text-rose-100 italic leading-relaxed text-center">
                           "{currentMsg.text}"
                         </p>
                       </div>
@@ -1237,17 +1206,7 @@ export default function App() {
       {/* POST-QUIZ PURE BLACK CONGRATULATION SCREEN (ENTER + 5s STAY + EXIT ANIMATION, AUTO-ENTERS) */}
       {showCongratsPopup && (
         <div className="fixed inset-0 z-50 bg-black flex items-center justify-center p-4 sm:p-6 overflow-hidden animate-congrats-overlay">
-          <div className="absolute inset-0 overflow-hidden pointer-events-none z-10">
-            {celebrationEmojis.map(item => (
-              <div
-                key={item.id}
-                className="absolute bottom-0 pointer-events-none select-none animate-float-up-emoji"
-                style={{ left: `${item.left}%`, fontSize: `${item.size}px` }}
-              >
-                {item.emoji}
-              </div>
-            ))}
-          </div>
+          <BackgroundEmojis zClass="z-10" />
 
           <div className="relative z-20 flex flex-col items-center text-center gap-3 px-2 animate-congrats-text">
             <div className="w-20 sm:w-28 h-[2px] bg-gradient-to-r from-transparent via-rose-400 to-transparent opacity-80" />
@@ -1259,10 +1218,10 @@ export default function App() {
         </div>
       )}
 
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[min(100vw,900px)] h-[450px] bg-gradient-to-b from-rose-600/20 via-pink-600/10 to-transparent rounded-full blur-3xl pointer-events-none animate-pulse-glow" />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[min(100vw,900px)] h-[450px] bg-[radial-gradient(ellipse_at_top,rgba(225,29,72,0.22)_0%,rgba(219,39,119,0.1)_45%,transparent_72%)] rounded-full pointer-events-none animate-pulse-glow" />
 
       {/* Top Header Navigation */}
-      <header className="sticky top-0 z-40 w-full backdrop-blur-md bg-[#0d0407]/85 border-b border-rose-900/30">
+      <header className="sticky top-0 z-40 w-full bg-[#0d0407]/95 border-b border-rose-900/30">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-6">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-rose-600 to-pink-500 flex items-center justify-center shadow-lg shadow-rose-900/40 text-white font-playfair font-bold text-xs sm:text-lg animate-pulse shrink-0">
@@ -1330,21 +1289,21 @@ export default function App() {
               </p>
             </div>
 
-            <div className="bg-[#18080f]/95 backdrop-blur-md border-2 border-rose-600/70 rounded-3xl p-5 sm:p-7 md:p-8 shadow-2xl space-y-4 sm:space-y-5 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-60 h-60 bg-rose-600/15 rounded-full blur-3xl pointer-events-none" />
+            <div className="bg-[#18080f] border-2 border-rose-600/70 rounded-3xl p-4 sm:p-7 md:p-8 shadow-2xl space-y-3.5 sm:space-y-5 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-60 h-60 bg-[radial-gradient(circle,rgba(225,29,72,0.16)_0%,transparent_70%)] rounded-full pointer-events-none" />
 
               {!quizCompleted ? (
-                <div className="space-y-4 sm:space-y-5 relative z-10">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs font-extrabold text-rose-300 uppercase tracking-widest border-b border-rose-900/50 pb-2.5 tabular-nums">
+                <div className="space-y-3.5 sm:space-y-5 relative z-10">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs font-extrabold text-rose-300 uppercase tracking-widest border-b border-rose-900/50 pb-2 tabular-nums">
                     <span>Question {currentQuizIndex + 1} of {quizQuestions.length}</span>
                     <span>Score: {quizScore} / {quizQuestions.length}</span>
                   </div>
 
-                  <h3 className="text-xl sm:text-2xl font-playfair font-bold text-white leading-snug">
+                  <h3 className="text-lg sm:text-2xl font-playfair font-bold text-white leading-snug">
                     {quizQuestions[currentQuizIndex].question}
                   </h3>
 
-                  <div className="space-y-3">
+                  <div className="space-y-2.5 sm:space-y-3">
                     {quizQuestions[currentQuizIndex].options.map((option, idx) => {
                       const isSelected = selectedQuizAnswer === idx;
                       const isCorrect = idx === quizQuestions[currentQuizIndex].correct;
@@ -1360,7 +1319,7 @@ export default function App() {
                           key={idx}
                           onClick={() => handleAnswerQuiz(idx)}
                           disabled={selectedQuizAnswer !== null}
-                          className={`w-full p-3.5 sm:p-4 rounded-xl border text-left font-medium transition-all flex items-center justify-between gap-3 cursor-pointer text-sm sm:text-base ${btnStyle}`}
+                          className={`w-full p-3 sm:p-4 rounded-xl border text-left font-medium transition-all flex items-center justify-between gap-3 cursor-pointer text-sm sm:text-base ${btnStyle}`}
                         >
                           <span className="leading-snug">{option}</span>
                           {selectedQuizAnswer !== null && isCorrect && <span className="text-emerald-400 font-bold shrink-0 text-xs sm:text-sm">✓ Correct</span>}
@@ -1491,8 +1450,8 @@ export default function App() {
               </div>
 
               {certificatePreview && (
-                <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
-                  <div className="bg-[#18080e] border border-rose-600/50 rounded-3xl p-4 sm:p-6 max-w-lg w-full max-h-[92dvh] overflow-y-auto shadow-2xl space-y-4 text-center animate-in zoom-in-95 duration-300">
+                <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3 sm:p-6 overflow-hidden animate-in fade-in duration-200">
+                  <div className="bg-[#18080e] border border-rose-600/50 rounded-3xl p-4 sm:p-6 max-w-lg w-full max-h-[92dvh] overflow-hidden shadow-2xl space-y-3 sm:space-y-4 text-center animate-in zoom-in-95 duration-300">
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="text-base sm:text-lg font-playfair font-bold text-white">Your Certificate Image 💝</h4>
                       <button
@@ -1505,11 +1464,11 @@ export default function App() {
                       </button>
                     </div>
 
-                    <div className="rounded-2xl overflow-hidden border border-rose-800/60 bg-[#140509]">
+                    <div className="rounded-2xl overflow-hidden border border-rose-800/60 bg-[#140509] flex items-center justify-center">
                       <img
                         src={certificatePreview.url}
                         alt="Era and Abid 6th Anniversary Certificate"
-                        className="w-full h-auto block select-auto"
+                        className="w-full max-h-[44dvh] object-contain block select-auto"
                       />
                     </div>
 
@@ -1517,7 +1476,7 @@ export default function App() {
                       On phone, tap <span className="font-semibold text-white">Save / Share</span> below or press &amp; hold the image to save it directly to your Photos.
                     </p>
 
-                    <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
                       {'share' in navigator && (
                         <button
                           type="button"
@@ -1544,7 +1503,7 @@ export default function App() {
 
             {/* 2. A SPECIAL MESSAGE FOR MY QUEEN, ERA */}
             <section className="bg-gradient-to-r from-rose-950/70 via-[#1a080e] to-rose-950/70 border border-rose-800/60 rounded-3xl p-6 sm:p-8 md:p-12 shadow-2xl relative overflow-hidden">
-              <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-rose-600/10 rounded-full blur-2xl pointer-events-none" />
+              <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-[radial-gradient(circle,rgba(225,29,72,0.14)_0%,transparent_70%)] rounded-full pointer-events-none" />
               
               <div className="max-w-2xl mx-auto space-y-5 sm:space-y-6 text-center relative z-10">
                 <div className="w-12 h-12 rounded-full bg-rose-600/20 border border-rose-500/40 flex items-center justify-center mx-auto text-rose-400 animate-bounce">
@@ -1582,7 +1541,7 @@ export default function App() {
                   <div 
                     key={env.id}
                     onClick={() => openEnvelope(env)}
-                    className="bg-[#16060c] border border-rose-900/50 hover:border-rose-600 transition-all rounded-2xl p-5 sm:p-6 cursor-pointer text-center flex flex-col items-center justify-between gap-4 group hover:scale-[1.03] duration-200 shadow-xl h-full"
+                    className="bg-[#16060c] border border-rose-900/50 hover:border-rose-600 transition-all rounded-2xl p-5 sm:p-6 cursor-pointer text-center flex flex-col items-center justify-between gap-4 group hover:scale-[1.03] duration-200 shadow-xl h-full overflow-hidden"
                   >
                     <div className="w-14 h-14 rounded-2xl bg-rose-950 border border-rose-800 flex items-center justify-center mx-auto text-rose-400 group-hover:scale-110 transition-transform shrink-0">
                       <Mail className="w-7 h-7" />
@@ -1596,8 +1555,8 @@ export default function App() {
               </div>
 
               {activeEnvelope && (
-                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-                  <div className="bg-[#18080e] border border-rose-800/60 rounded-3xl p-6 sm:p-8 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-5 sm:space-y-6 relative animate-in zoom-in-95 duration-300 text-center">
+                <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 overflow-hidden animate-in fade-in duration-200">
+                  <div className="bg-[#18080e] border border-rose-800/60 rounded-3xl p-5 sm:p-7 max-w-md w-full max-h-[90dvh] overflow-hidden shadow-2xl space-y-4 sm:space-y-5 relative animate-in zoom-in-95 duration-300 text-center">
                     <div className="w-12 h-12 rounded-full bg-rose-600/20 border border-rose-500/40 flex items-center justify-center mx-auto text-rose-400">
                       <Heart className="w-6 h-6 fill-rose-500" />
                     </div>
@@ -1634,12 +1593,12 @@ export default function App() {
     <>
       {renderMainStage()}
 
-      {/* Level Five - Tumi (Preloaded during countdown; starts right after 10s countdown from 01:01 / 61s, player auto-hidden) */}
+      {/* Level Five - Tumi (Preloaded during countdown; starts right after Open click from 01:01 / 61s, player auto-hidden) */}
       <div
         aria-hidden={!showMiniPlayer}
-        className={showMiniPlayer ? 'fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-40' : 'fixed bottom-0 right-0 w-[240px] h-[135px] opacity-[0.02] pointer-events-none z-0 overflow-hidden'}
+        className={showMiniPlayer ? 'fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-40' : 'fixed bottom-0 right-0 w-[200px] h-[112px] opacity-[0.01] pointer-events-none z-0 overflow-hidden'}
       >
-        <div className="bg-[#16060c]/95 border border-rose-800/70 rounded-2xl shadow-2xl backdrop-blur-md overflow-hidden w-full sm:w-72">
+        <div className="bg-[#16060c] border border-rose-800/70 rounded-2xl shadow-2xl overflow-hidden w-full sm:w-72">
           <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-rose-900/50">
             <div className="flex items-center gap-2 min-w-0">
               <Music className={`w-3.5 h-3.5 text-rose-400 shrink-0 ${isPlayingMusic ? 'animate-spin' : ''}`} />
